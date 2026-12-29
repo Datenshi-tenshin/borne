@@ -40,6 +40,7 @@ function animer(e, classe) {
 function rythme() {
   document.documentElement.classList.toggle('calme', !anime());
   document.documentElement.classList.toggle('repos', !!enJeu && !enPause && !borne.demo);
+  document.documentElement.classList.toggle('arriere', !fenetreActive);
   // Le fond ne bouge que lorsqu'on le regarde : ni en jeu, ni sous une page web, ni quand Borne est derrière.
   const bouge = anime() && fenetreActive && ecran !== 'web' && (!enJeu || !!borne.demo);
   if (toileFond) toileFond.animer(bouge);
@@ -1034,9 +1035,10 @@ function lireManette(t) {
   if (String(d) !== tenu) { tenu = String(d); tenuDepuis = dernierRepete = t; deplacer(...d); } else if (t - tenuDepuis > 380 && t - dernierRepete > 95) { dernierRepete = t; deplacer(...d); }
 }
 // Un minuteur, et non requestAnimationFrame : il doit tourner aussi quand un jeu couvre la fenêtre.
-setInterval(() => lireManette(performance.now()), 16);
+// En jeu ou derrière une autre fenêtre, seul le bouton PS compte : la manette est lue moins souvent.
+(function suivre() { lireManette(performance.now()); setTimeout(suivre, (enJeu ? !enPause && !borne.demo : !fenetreActive) ? 40 : 16); })();
 
-const horloge = () => { $('#heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+const horloge = () => { const h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); if ($('#heure').textContent !== h) $('#heure').textContent = h; };
 horloge(); setInterval(horloge, 5000);
 aller('accueil');
 eclairer(); chercherJaquettes();

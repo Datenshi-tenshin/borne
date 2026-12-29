@@ -98,16 +98,15 @@ const Fonds = (() => {
   // Dessine en 1280 x 720 à 30 images par seconde ; l'écran agrandit. S'arrête dès qu'on ne le regarde plus.
   function lancer(toile, scene, teinte) {
     const c = toile.getContext('2d', { alpha: false });
-    let temps = 40, dernier = 0, marche = false, demande = 0;
+    let temps = 40, dernier = 0, marche = false, demande = 0, attente = 0;
     const image = () => SCENES[scene].dessiner(c, toile.width, toile.height, temps, teinte);
     const tour = t => {
-      demande = requestAnimationFrame(tour);
-      if (t - dernier < 31) return;
       temps += Math.min(100, t - dernier) / 1000; dernier = t; image();
+      attente = setTimeout(() => { demande = requestAnimationFrame(tour); }, 26);
     };
     image();
     return {
-      animer(oui) { if (oui === marche) return; marche = oui; if (oui) { dernier = performance.now(); demande = requestAnimationFrame(tour); } else cancelAnimationFrame(demande); },
+      animer(oui) { if (oui === marche) return; marche = oui; if (oui) { dernier = performance.now(); demande = requestAnimationFrame(tour); } else { clearTimeout(attente); cancelAnimationFrame(demande); } },
       get marche() { return marche; },
     };
   }
