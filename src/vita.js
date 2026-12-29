@@ -3,14 +3,19 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { lireSfo } = require('./ps3');
+const donnees = require('./donnees');
 
 const lire = (f, enc) => { try { return fs.readFileSync(f, enc); } catch { return null; } };
 const valeur = (texte, cle) => texte?.match(new RegExp(`^${cle}:[ \\t]*(.*?)[ \\t]*\\r?$`, 'm'))?.[1].replace(/^"(.*)"$/, (_, v) => v.replace(/\\\\/g, '\\')).replace(/^'(.*)'$/, '$1') || null;
 
 // Réglages et mémoire de Vita3K : un dossier « portable » à côté du programme l'emporte.
 function lieux(exe) {
-  const ici = path.dirname(exe), portable = path.join(ici, 'portable');
+  const ici = path.dirname(exe), portable = path.join(donnees.mac() ? donnees.autour(exe) : ici, 'portable');
   if (fs.existsSync(portable)) return { config: path.join(portable, 'config.yml'), memoire: path.join(portable, 'fs') };
+  if (donnees.mac()) {
+    const base = donnees.bibliotheque('Vita3K', 'Vita3K'), config = path.join(base, 'config.yml');
+    return { config, memoire: valeur(lire(config, 'utf8'), 'pref-path') || (fs.existsSync(path.join(base, 'ux0')) ? base : path.join(base, 'fs')) };
+  }
   const config = path.join(ici, 'config.yml');
   return { config, memoire: valeur(lire(config, 'utf8'), 'pref-path') || path.join(process.env.APPDATA || ici, 'Vita3K', 'Vita3K') };
 }

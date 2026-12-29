@@ -12,8 +12,17 @@ Une interface de console pour tes émulateurs, pilotable à la manette, au clavi
 
 Windows peut afficher un avertissement au premier lancement, car le programme n'est pas signé.
 
+## Sur Mac
+Dans le Terminal : `curl -fsSL https://raw.githubusercontent.com/Datenshi-tenshin/borne/mac-installation/installer-mac.sh | bash`. Borne s'installe dans Applications (Mac Intel et Apple Silicon, macOS 13 au minimum).
+- Les données sont dans `~/Borne`, et non dans Documents, qui est souvent envoyé dans iCloud.
+- Les émulateurs du dossier Applications sont trouvés tout seuls. Xenia (Xbox 360) n'existe pas sur Mac.
+- Captures et image du jeu dans le menu pause : Réglages, Captures et navigateur, « Autoriser les captures ».
+- Mise en veille : PCSX2 seulement, et elle demande, comme les réglages d'image par jeu, une version récente de PCSX2 (l'option `-gamecfg`, absente de la 2.8.2).
+- Jeux DS : Borne ouvre chaque jeu avec le cœur RetroArch où se trouve ta partie la plus récente (melonDS, NooDS, DeSmuME). Options du jeu, « Émulateur », pour en choisir un autre.
+- Les mises à jour sont les mêmes que sous Windows.
+
 ## Où sont mes données ?
-Dans `Documents\Borne`, en fichiers texte modifiables :
+Dans `Documents\Borne` (`~/Borne` sur Mac), en fichiers texte modifiables :
 - `Jeux\<console>` : dossiers analysés automatiquement
 - `Emulateurs` : les émulateurs portables déposés ici sont trouvés tout seuls
 - `config.json`, `profils.json`, `dernier-lancement.log`
@@ -67,4 +76,4 @@ Fonctionne avec PCSX2, RPCS3, PPSSPP et Azahar. Impossible avec Eden, pas encore
 `src/systemes.json` décrit les consoles, `src/applications.json` les émulateurs et leur commande de lancement.
 
 ## Développer
-`npm install`, `npm start`, `npm test`, `npm run windows`. Aucun jeu, BIOS ni émulateur n'est fourni.
+`npm install`, `npm start`, `npm test`, `npm run windows`, `npm run mac`. `outils/publier-mac.sh` refait l'installateur Mac, seulement quand Electron ou koffi change. Aucun jeu, BIOS ni émulateur n'est fourni.

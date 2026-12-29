@@ -1,10 +1,12 @@
 // PPSSPP : où il range ses fichiers, et réglages d'image d'un jeu posés le temps d'une partie.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 const lire = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 // installed.txt, à côté du programme, annonce des données dans Documents, ou dans le dossier qu'il nomme.
 function dossier(exe, documents) {
+  if (process.platform === 'darwin') return path.join(os.homedir(), '.config', 'ppsspp');
   const ici = path.dirname(exe), ailleurs = lire(path.join(ici, 'installed.txt'));
   return ailleurs === null ? path.join(ici, 'memstick') : ailleurs.replace(/^\ufeff/, '').trim() || path.join(documents, 'PPSSPP');
 }

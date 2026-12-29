@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { dossiers } = require('./profils');
+const { mac } = require('./donnees');
 
 // Fichier d'état que chaque émulateur écrit, et rang de son dossier dans profils.dossiers().
 // « cote » : fichiers de la personne à mettre de côté pendant la mise en veille, car l'émulateur écrirait dessus.
@@ -59,7 +60,8 @@ function creer(base, documents) {
   // Avant le lancement, une fois les sauvegardes du profil en place. Rend le suivi de la partie, ou null si l'émulateur ne sait pas faire.
   function preparer(moteur, exe, jeu, profil, args, normal) {
     const m = MOTEURS[moteur];
-    if (!m || !profil) return null;
+    // Sur Mac, seul PCSX2 garde sa partie sans qu'on lui envoie de touches.
+    if (!m || !profil || (mac() && moteur !== 'pcsx2')) return null;
     const dossier = dossiers(moteur, exe, documents)[m.rang];
     if (m.cote) rendreCote(dossier);
     const r = normal ? null : trouver(profil, jeu, moteur), s = { moteur, dossier, jeu, profil, reprise: !!r, chargee: moteur !== 'azahar' };

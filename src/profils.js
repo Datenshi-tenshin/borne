@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const vita = require('./vita');
+const donnees = require('./donnees');
 const { psp } = require('./ppsspp');
 
 const COTE = '.borne-principal';
@@ -11,41 +12,35 @@ const lister = d => { try { return fs.readdirSync(d); } catch { return []; } };
 const valide = id => /^[a-z0-9]{1,40}$/i.test(id || '');
 
 // Dossiers de sauvegardes de l'émulateur, qu'ils existent déjà ou non.
-function racinePcsx2(exe, documents) {
-  const ici = path.dirname(exe);
-  return ['portable.txt', 'portable.ini'].some(f => existe(path.join(ici, f))) ? ici : path.join(documents, 'PCSX2');
-}
 function dossiers(moteur, exe, documents) {
-  const ici = path.dirname(exe);
-  if (moteur === 'rpcs3') return [path.join(ici, 'savestates')];
+  if (moteur === 'rpcs3') return [path.join(donnees.rpcs3(exe), 'savestates')];
   if (moteur === 'pcsx2') {
-    const racine = racinePcsx2(exe, documents);
+    const racine = donnees.pcsx2(exe, documents);
     let ini = '';
     try { ini = fs.readFileSync(path.join(racine, 'inis', 'PCSX2.ini'), 'utf8'); } catch { /* premier lancement */ }
     const partie = ini.match(/^\[Folders\][^\[]*/m)?.[0] || '';
     return [['MemoryCards', 'memcards'], ['Savestates', 'sstates']].map(([cle, defaut]) => path.resolve(racine, partie.match(new RegExp(`^${cle}\\s*=\\s*(.+?)\\s*$`, 'm'))?.[1] || defaut));
   }
   if (moteur === 'azahar') {
-    const racine = existe(path.join(ici, 'user')) ? path.join(ici, 'user') : path.join(process.env.APPDATA || ici, 'Azahar');
+    const racine = donnees.azahar(exe);
     const zero = '0'.repeat(32), sd = path.join(racine, 'sdmc', 'Nintendo 3DS', zero, zero), titres = path.join(sd, 'title');
     return [path.join(racine, 'states'), path.join(sd, 'extdata'), ...lister(titres).flatMap(h => lister(path.join(titres, h)).map(b => path.join(titres, h, b, 'data')))];
   }
   if (moteur === 'ppsspp') return ['SAVEDATA', 'PPSSPP_STATE'].map(d => path.join(psp(exe, documents), d));
   if (moteur === 'vita3k') return ['savedata', 'trophy'].map(d => path.join(vita.joueur(exe), d));
-  if (moteur === 'eden') return [path.join(racineEden(ici), 'nand', 'user', 'save')];
+  if (moteur === 'eden') return [path.join(donnees.eden(exe), 'nand', 'user', 'save')];
   return [];
 }
-const racineEden = ici => existe(path.join(ici, 'user')) ? path.join(ici, 'user') : path.join(process.env.APPDATA || ici, 'eden');
 
 // Dossier où l'émulateur enregistre pour le profil en cours. Pour la PS3, celui de son utilisateur.
 function racineSauvegardes(moteur, exe, documents, { utilisateur, autres = [], retroarch } = {}) {
   if (moteur === 'rpcs3') {
-    const homes = path.join(path.dirname(exe), 'dev_hdd0', 'home');
+    const homes = path.join(donnees.rpcs3(exe), 'dev_hdd0', 'home');
     const u = utilisateur || lister(homes).filter(n => /^\d{8}$/.test(n) && !autres.includes(n)).sort()[0];
     return u ? path.join(homes, u, 'savedata') : null;
   }
   if (moteur === 'azahar') return path.dirname(dossiers(moteur, exe, documents)[1]);
-  if (moteur === 'retroarch') { const d = retroarch || path.join(path.dirname(exe), 'saves'); return existe(d) ? d : null; }
+  if (moteur === 'retroarch') return retroarch ? (existe(retroarch) ? retroarch : null) : donnees.sauvegardesRetroarch(exe);
   return dossiers(moteur, exe, documents)[0] || null;
 }
 
@@ -91,7 +86,7 @@ const creer = (temoin, documents) => {
 
 // RPCS3 sait gérer plusieurs utilisateurs : sauvegardes et trophées sont séparés par son propre système.
 function utilisateurPS3(exe, profil, connus) {
-  const homes = path.join(path.dirname(exe), 'dev_hdd0', 'home');
+  const homes = path.join(donnees.rpcs3(exe), 'dev_hdd0', 'home');
   let n = connus[profil.id];
   if (!n) {
     const pris = new Set([...lister(homes), ...Object.values(connus)]);
@@ -102,4 +97,4 @@ function utilisateurPS3(exe, profil, connus) {
   if (!existe(nom)) fs.writeFileSync(nom, ((profil.nom || '').normalize('NFD').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16)).padEnd(3, '_'));
   return n;
 }
-module.exports = { creer, dossiers, racinePcsx2, racineSauvegardes, utilisateurPS3, valide };
+module.exports = { creer, dossiers, racineSauvegardes, utilisateurPS3, valide };

@@ -152,7 +152,7 @@ test('3DS : titre et icône lus dans un jeu non chiffré', () => {
   const png = fs.readFileSync(require('node:url').fileURLToPath(j.icone));
   const lignes = require('node:zlib').inflateSync(png.subarray(41, png.readUInt32BE(33) + 41));
   assert.deepEqual([...lignes.subarray(145 + 1, 145 + 4)], [255, 0, 0]);
-  b[0x38f] = 0; // chiffré
+  b[0x38f] = 0; b.fill(0xa5, 0x400, 0x600); // chiffré : la table des fichiers est illisible
   const c = arbre({ 'jeux/3ds/y.cci': b, 'cache/x': '' });
   assert.equal(B.scanner([{ chemin: path.join(c, 'jeux') }], path.join(c, 'cache'))[0].icone, undefined);
 });
@@ -173,4 +173,30 @@ test('PS Vita : jeux installés dans Vita3K, lancés par leur numéro, plein éc
   assert.deepEqual(B.commande({ type: 'app', id: 'vita3k', exe }, l[0].id)[1], ['--frontend', 'sdl', '-r', 'PCSB00001']);
   const a = vita.reglages(exe, d); assert.equal(fs.readFileSync(a[1], 'utf8'), cfg.replace('screen: false', 'screen: true')); assert.equal(fs.readFileSync(path.join(d, 'config.yml'), 'utf8'), cfg);
   assert.equal(require('../src/profils').racineSauvegardes('vita3k', exe, d), path.join(m, 'ux0', 'user', '01', 'savedata'));
+});
+
+test('3DS : un jeu en clair annoncé chiffré est reconnu, un jeu vraiment chiffré est laissé tel quel', () => {
+  const { drapeauFaux, corriger } = require('../src/n3ds');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'borne-3ds-'));
+  const jeu = (nom, f) => {
+    const b = Buffer.alloc(0x2000);
+    b.write('NCSD', 0x100); b.writeUInt32LE(1, 0x120);
+    b.write('NCCH', 0x300); b.writeUInt32LE(2, 0x200 + 0x1a0); b.writeUInt32LE(8, 0x200 + 0x1b0);
+    b.write('.code', 0x600); b.write('IVFC', 0x1200);
+    f?.(b); const c = path.join(d, nom); fs.writeFileSync(c, b); return c;
+  };
+  const faux = jeu('faux.3ds');
+  assert.equal(drapeauFaux(faux), 0x38f);
+  assert.equal(drapeauFaux(jeu('bon.3ds', b => { b[0x38f] = 4; })), null);
+  assert.equal(drapeauFaux(jeu('chiffre.3ds', b => b.fill(0xa5, 0x600, 0x608))), null);
+  assert.equal(drapeauFaux(jeu('romfs.3ds', b => b.fill(0xa5, 0x1200, 0x1204))), null);
+  assert.equal(corriger(path.join(d, 'bon.3ds'), path.join(d, 'x')), null);
+  const avant = fs.readFileSync(faux);
+  try {
+    const c = corriger(faux, path.join(d, 'double'));
+    assert.equal(drapeauFaux(c), null);
+    assert.equal(fs.readFileSync(c)[0x38f], 4);
+  } catch (e) { assert.match(String(e.code), /ENOTSUP|ENOSYS|EOPNOTSUPP|EXDEV|EINVAL|ENOTTY/); assert.ok(!fs.existsSync(path.join(d, 'double'))); } // ce disque ne sait pas faire de double instantané
+  assert.deepEqual(fs.readFileSync(faux), avant);
+  fs.rmSync(d, { recursive: true, force: true });
 });

@@ -10,7 +10,7 @@ const SOURCES = {
   ppsspp: { url: `${depot('hrydgard/ppsspp')}/latest` },
   pcsx2: { url: `${depot('PCSX2/pcsx2')}?per_page=10`, essais: true, ecart: 30 },
   azahar: { url: `${depot('azahar-emu/azahar')}/latest` },
-  rpcs3: { url: `${depot('RPCS3/rpcs3-binaries-win')}/latest`, lire: v => v.name || v.tag_name, ecart: 100 },
+  rpcs3: { url: `${depot(process.platform === 'darwin' ? 'RPCS3/rpcs3-binaries-mac' : 'RPCS3/rpcs3-binaries-win')}/latest`, lire: v => v.name || v.tag_name, ecart: 100 },
   vita3k: { url: `${depot('Vita3K/Vita3K')}/latest`, construction: true, ecart: 50 },
 };
 // « v2.0.2-126-gabc » : la version, puis le nombre de modifications faites depuis.

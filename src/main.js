@@ -1,4 +1,4 @@
-const { app, net, nativeImage, BrowserWindow, desktopCapturer, screen, ipcMain, dialog, shell, session, Menu } = require('electron');
+const { app, net, systemPreferences, nativeImage, BrowserWindow, desktopCapturer, screen, ipcMain, dialog, shell, session, Menu } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -12,18 +12,21 @@ const { trophees } = require('./trophees');
 const jaquettes = require('./jaquettes');
 const P = require('./profils');
 const image = require('./image');
-const { idTitre } = require('./n3ds');
+const { idTitre, corriger } = require('./n3ds');
 const { explorer } = require('./explorer');
 const C = require('./copies');
 const maj = require('./maj');
 const R = require('./reprise');
 const vita = require('./vita');
 const versions = require('./versions');
+const os = require('node:os');
+
+const MAC = process.platform === 'darwin';
 
 // Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
-app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+app.commandLine.appendSwitch('disable-features', MAC ? 'MacWebContentsOcclusion' : 'CalculateNativeWinOcclusion');
 
-const RACINE = process.env.BORNE_DOSSIER || path.join(app.getPath('documents'), 'Borne');
+const RACINE = require('./racine');
 const JEUX = path.join(RACINE, 'Jeux');
 const IMAGES = path.join(RACINE, 'Images');
 const FONDS = path.join(RACINE, 'Fonds');
@@ -82,9 +85,22 @@ function preparer() {
 function analyser() {
   systemes = B.etatMoteurs({ dossierMoteurs: MOTEURS, choix: config.moteurs });
   jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE, systemes.find(s => s.id === 'psvita').pret?.exe);
+  if (MAC) for (const pret of systemes.flatMap(s => s.prets)) {
+    const reglable = pret.id !== 'pcsx2' || image.accepteReglages(pret.exe);
+    Object.assign(pret, { sansImage: !reglable, sansVeille: pret.id !== 'pcsx2' || !reglable });
+  }
   jeux.forEach(habiller);
+  choisirMoteurs();
   return { jeux, systemes, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
 }
+
+// Un jeu DS s'ouvre avec le cœur où se trouve sa partie, et un émulateur peut être choisi à la main pour chaque jeu.
+function moteurDe(jeu) {
+  const s = systemes.find(x => x.id === jeu.systeme), ra = s.prets.find(p => p.id === 'retroarch');
+  const racine = ra && s.prets.length > 1 ? racineSauvegardes(ra) : null;
+  return B.moteurPour(s, jeu.id, config.moteurParJeu?.[jeu.id], racine);
+}
+function choisirMoteurs() { for (const j of jeux) { j.moteur = moteurDe(j)?.cle || null; j.moteurChoisi = config.moteurParJeu?.[j.id] || null; } }
 
 // Le premier profil garde les sauvegardes, captures et connexions qui existaient avant les autres.
 function suivreProfils(p) {
@@ -254,7 +270,7 @@ const racineSauvegardes = (moteur, utilisateur) => P.racineSauvegardes(moteur.id
 async function remettre(id, copie) {
   if (enCours) return { erreur: 'Ferme le jeu en cours avant de revenir en arrière.' };
   await rangement;
-  const jeu = jeux.find(j => j.id === id), moteur = jeu && systemes.find(s => s.id === jeu.systeme).pret;
+  const jeu = jeux.find(j => j.id === id), moteur = jeu && moteurDe(jeu);
   if (!moteur?.exe) return { erreur: "L'émulateur de ce jeu est introuvable." };
   try {
     echange.rendre();
@@ -270,14 +286,17 @@ async function lancer(id, manette = {}) {
   if (enCours) return { erreur: 'Un jeu est déjà en cours.' };
   const jeu = jeux.find(j => j.id === id);
   if (!jeu || !fs.existsSync(jeu.id)) return { erreur: 'Ce fichier est introuvable. Relance une analyse de la bibliothèque.' };
-  const moteur = systemes.find(s => s.id === jeu.systeme).pret;
+  const moteur = moteurDe(jeu);
   if (!moteur) return { moteurManquant: jeu.systeme };
   if (moteur.type === 'systeme') {
     const erreur = await shell.openPath(jeu.id);
     return erreur ? { erreur } : { externe: true };
   }
-  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
-  const [exe, args] = B.commande(moteur, jeu.id, path.join(RACINE, 'retroarch-borne.cfg'));
+  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (MAC && moteur.cle === 'core:noods' ? 'microphone_enable = "false"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
+  let fichier = jeu.id;
+  const double = path.join(CACHE, '3ds');
+  if (jeu.systeme === '3ds') try { fichier = corriger(jeu.id, double) || jeu.id; } catch (e) { console.warn('Jeu 3DS :', e.message); }
+  const [exe, args] = B.commande(moteur, fichier, path.join(RACINE, 'retroarch-borne.cfg'));
   if (moteur.id === 'rpcs3') {
     try {
       const profil = profilManette(exe, jeu.serie, manette);
@@ -289,6 +308,8 @@ async function lancer(id, manette = {}) {
     args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents')));
   } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
   if (moteur.id === 'vita3k') try { args.unshift(...vita.reglages(exe, RACINE)); } catch { /* il démarre alors dans une fenêtre */ }
+  // RetroArch enregistre dans Documents : la question de macOS arrive ici, devant Borne, et non par-dessus le jeu.
+  if (MAC && moteur.type === 'core') await fs.promises.readdir(app.getPath('documents')).catch(() => {});
   let utilisateur = null, suivi = null;
   try {
     echange.rendre();
@@ -317,6 +338,7 @@ async function lancer(id, manette = {}) {
   const enfant = spawn(exe, args, { cwd: path.dirname(exe), stdio: ['ignore', journal, journal] });
   enCours = enfant;
   partie = { jeu, exe, utilisateur, suivi, veilleuse, profil, debut, pauses: 0, pauseDepuis: 0 };
+  if (MAC) mettreDevant(enfant).catch(e => console.warn('Premier plan :', e.message));
   if (veilleuse?.pose) rechargerAzahar(enfant, veilleuse).catch(e => console.warn('Partie en veille :', e.message));
   let fini = false;
   const terminer = (erreur, plantage = false) => {
@@ -327,6 +349,7 @@ async function lancer(id, manette = {}) {
     enPause = false;
     partie = derniereImage = null;
     fs.closeSync(journal);
+    if (fichier !== jeu.id) try { fs.rmSync(double, { recursive: true, force: true }); } catch { /* effacé au prochain lancement */ }
     let garde = false, note = null;
     if (veilleuse) {
       try { garde = reprises.finir(veilleuse, { secondes, plantage, veille: enfant.veille }); } catch (e) { console.warn('Partie en veille :', e.message); }
@@ -335,13 +358,15 @@ async function lancer(id, manette = {}) {
     }
     if (suivi) try { copies.apres(suivi, secondes); } catch (e) { console.warn('Copie des sauvegardes :', e.message); }
     rendreSauvegardes();
-    if (win && !win.isDestroyed()) { win.setAlwaysOnTop(false); win.show(); win.focus(); }
+    if (win && !win.isDestroyed()) { auDessus(false); montrerBorne(); }
     envoyer('fin', { id, secondes, erreur, note, veille: garde });
   };
   enfant.once('error', e => terminer(`${moteur.nom} n'a pas pu démarrer : ${e.message}`, true));
   enfant.once('exit', (code, signal) => {
+    const duree = Date.now() - debut, tot = duree < 10000;
+    // Fermé tout de suite sans se plaindre : le plus souvent, un fichier de jeu illisible ou une console mal réglée.
+    if (!enfant.arretDemande && !enfant.veille && !code && !signal && duree < 4000) return terminer(`${moteur.nom} s'est refermé aussitôt, sans dire pourquoi. Le fichier du jeu est peut-être abîmé, ou il manque le BIOS de la console. Le détail est dans dernier-lancement.log, dans le dossier Borne.`, true);
     if (enfant.arretDemande || (!code && !signal)) return terminer(null);
-    const tot = Date.now() - debut < 10000;
     // Certains émulateurs rendent un code non nul en quittant normalement : on n'alerte qu'au démarrage ou sur un plantage.
     terminer(tot || signal ? `${moteur.nom} s'est arrêté ${tot ? 'aussitôt' : 'brutalement'} (${signal || `code ${code}`}). Le détail est dans dernier-lancement.log, dans le dossier Borne.` : null, true);
   });
@@ -349,6 +374,42 @@ async function lancer(id, manette = {}) {
 }
 
 const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+// Sur Mac, un jeu en plein écran a son propre bureau : Borne passe devant en devenant l'application active, pas en restant au-dessus.
+const auDessus = v => { if (!MAC) win.setAlwaysOnTop(v, 'screen-saver'); };
+function montrerBorne() {
+  win.show();
+  if (MAC) app.focus({ steal: true });
+  win.focus();
+}
+// Ramène Borne à l'écran et attend la fin du glissement des bureaux : macOS ignore le jeu tant qu'il dure.
+async function borneAffichee(enfant) {
+  montrerBorne();
+  for (let j = 0, avant = null, calme = 0; j < 25 && calme < 3; j++) {
+    await attendre(200);
+    if (enCours !== enfant || enPause) return false;
+    const c = F.fenetreDevant() === process.pid ? F.cadre(process.pid) : null;
+    calme = c && c === avant ? calme + 1 : 0;
+    avant = c;
+  }
+  return true;
+}
+// Un émulateur lancé par Borne n'est pas mis devant par macOS. Son plein écran ouvre un autre bureau, parfois après coup :
+// on attend que sa fenêtre existe, puis on vérifie qu'elle est vraiment à l'écran.
+async function mettreDevant(enfant) {
+  for (let i = 0, vue = 0, essai = -9, tours = 0; i < 120 && enCours === enfant && vue < 4 && tours < 8; i++) {
+    await attendre(500);
+    if (enCours !== enfant || enPause) { vue = 0; continue; }
+    const ou = F.affichage(enfant.pid);
+    if (ou === 'visible') { vue++; continue; }
+    vue = 0;
+    if (ou === 'absente' || i - essai < 5) continue;
+    essai = i; tours++;
+    // Seule l'application active peut céder sa place, et macOS ne change de bureau que si une autre passe devant entre-temps.
+    if (F.fenetreDevant() !== process.pid && !(await borneAffichee(enfant))) continue;
+    F.premierPlan(enfant.pid);
+  }
+}
 
 // Temps de jeu réel, pauses déduites.
 function tempsJoue() {
@@ -359,6 +420,8 @@ function tempsJoue() {
 
 // Dernière image du jeu : affichée derrière le menu pause, et enregistrée si la personne le demande.
 async function photographier() {
+  // Sans autorisation, macOS ne donnerait que le fond du bureau.
+  if (MAC && systemPreferences.getMediaAccessStatus('screen') !== 'granted') return null;
   const ecran = screen.getDisplayMatching(win.getBounds());
   const thumbnailSize = { width: Math.round(ecran.size.width * ecran.scaleFactor), height: Math.round(ecran.size.height * ecran.scaleFactor) };
   const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
@@ -394,14 +457,14 @@ async function pause() {
   enPause = true;
   derniereImage = await Promise.race([photographier().catch(() => null), attendre(900).then(() => null)]);
   if (enCours !== jeuEnCours) return null;
-  win.setAlwaysOnTop(true, 'screen-saver');
+  auDessus(true);
   if (win.isMinimized()) win.restore();
   win.show();
   win.moveTop();
   if (process.platform === 'win32') F.premierPlan(win.getNativeWindowHandle().readBigInt64LE());
-  win.focus();
+  montrerBorne();
   // Le jeu a le temps de voir qu'il n'est plus au premier plan avant d'être gelé.
-  await attendre(150);
+  await attendre(MAC ? 400 : 150); // sur Mac, le changement de bureau est animé
   if (enCours !== jeuEnCours || !enPause) return null;
   const gele = F.geler(jeuEnCours.pid);
   if (gele) partie.pauseDepuis = Date.now();
@@ -414,12 +477,12 @@ let dAvant = null;
 function devant() {
   if (!win.isFocused()) dAvant = { hwnd: F.fenetreDevant(), reduite: win.isMinimized() };
   if (win.isMinimized()) win.restore();
-  win.setAlwaysOnTop(true, 'screen-saver');
+  auDessus(true);
   win.show();
   win.moveTop();
   if (process.platform === 'win32') F.premierPlan(win.getNativeWindowHandle().readBigInt64LE());
-  win.focus();
-  if (!enPause) win.setAlwaysOnTop(false);
+  montrerBorne();
+  if (!enPause) auDessus(false);
 }
 // Rend la main à la fenêtre qui était devant.
 function derriere() {
@@ -428,7 +491,7 @@ function derriere() {
   if (!a || enCours) return;
   if (a.reduite) win.minimize();
   F.premierPlan(a.hwnd);
-  if (process.platform !== 'win32' && !a.reduite) win.blur();
+  if (process.platform === 'linux' && !a.reduite) win.blur();
 }
 
 function reprendre() {
@@ -436,31 +499,36 @@ function reprendre() {
   if (enPause) F.degeler(enCours.pid);
   enPause = false;
   if (partie.pauseDepuis) { partie.pauses += Date.now() - partie.pauseDepuis; partie.pauseDepuis = 0; }
-  win.setAlwaysOnTop(false);
+  auDessus(false);
   F.ramenerJeu(enCours.pid);
-  if (process.platform !== 'win32') win.blur();
+  if (process.platform === 'linux') win.blur();
 }
 
 // Ferme le jeu avant de partir, pour ne pas le laisser tourner sans Borne.
 async function quitter() {
   arreter();
-  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  for (let i = 0; enCours && i < (MAC ? 80 : 30); i++) await attendre(100);
   await rangement;
   app.quit();
 }
 async function eteindre() {
-  if (process.platform !== 'win32') return;
+  if (process.platform !== 'win32' && !MAC) return;
   arreter();
-  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  for (let i = 0; enCours && i < (MAC ? 80 : 30); i++) await attendre(100);
   await rangement;
+  if (MAC) { F.eteindreMac(); return; }
   spawn('shutdown.exe', ['/s', '/t', '0'], { detached: true, stdio: 'ignore' }).unref();
 }
 
 function arreter() {
   if (!enCours) return;
+  // Un émulateur Mac peut répondre à cette demande par une question, ou l'ignorer : il n'a que quelques secondes.
+  const enfant = enCours;
+  if (MAC) setTimeout(() => { if (enCours === enfant) enfant.kill('SIGKILL'); }, 6000);
   enCours.arretDemande = true;
   if (enPause) F.degeler(enCours.pid);
-  enCours.kill();
+  // Sur un arrêt poli, PCSX2 garderait la partie comme une mise en veille.
+  enCours.kill(MAC && partie?.exe && /pcsx2/i.test(path.basename(partie.exe)) ? 'SIGKILL' : 'SIGTERM');
 }
 
 // Met la partie en veille : l'émulateur écrit son état, puis se ferme. En cas d'échec, le jeu reste ouvert et le menu revient.
@@ -534,6 +602,16 @@ function poignees() {
   sur('arreter', arreter);
   sur('veille', veille);
   sur('reprises', () => reprises.liste(profil.id));
+  // Émulateur d'un jeu précis ; sans choix, Borne décide.
+  sur('moteurJeu', (id, cle) => {
+    const jeu = jeux.find(j => j.id === id), s = jeu && systemes.find(x => x.id === jeu.systeme);
+    if (!s || (cle && !s.prets.some(p => p.cle === cle))) return null;
+    config.moteurParJeu ||= {};
+    if (cle) config.moteurParJeu[id] = cle; else delete config.moteurParJeu[id];
+    ecrire(CONFIG, config);
+    choisirMoteurs();
+    return { jeux };
+  });
   sur('versions', async () => {
     const l = systemes.flatMap(s => (s.pret?.type === 'app' && versions.SOURCES[s.pret.id] ? [s.pret] : []));
     return versions.verifier(Object.fromEntries(await Promise.all(l.map(async m => [m.id, versions.dansJournal(m.id, m.exe) || await F.version(m.exe)]))), CACHE, net.fetch);
@@ -560,7 +638,7 @@ function poignees() {
     if (!s) return null;
     const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, mode === 'dossier'
       ? { title: `Dossier de jeux ${s.nom}`, properties: ['openDirectory'] }
-      : { title: `Jeux ${s.nom}`, properties: ['openFile', 'multiSelections'], filters: [{ name: `Jeux ${s.nom}`, extensions: s.ext }] });
+      : { title: `Jeux ${s.nom}`, properties: ['openFile', 'multiSelections'], filters: [{ name: `Jeux ${s.nom}`, extensions: [...s.ext, ...(s.paquets || [])] }] });
     if (r.canceled) return null;
     for (const chemin of r.filePaths) if (!config.sources.some(x => x.chemin === chemin)) config.sources.push({ chemin, systeme: s.id });
     ecrire(CONFIG, config);
@@ -576,14 +654,14 @@ function poignees() {
   sur('ouvrirSite', id => { if (Object.hasOwn(B.APPS, id)) return shell.openExternal(B.APPS[id].site); });
   sur('choisirMoteur', async (id, chemin) => {
     if (!Object.hasOwn(B.APPS, id)) return null;
-    const filters = process.platform === 'win32' ? [{ name: 'Programme', extensions: ['exe'] }] : [];
-    const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, { title: `Où se trouve ${B.APPS[id].nom} ?`, properties: ['openFile'], filters });
+    const filters = process.platform === 'win32' ? [{ name: 'Programme', extensions: ['exe'] }] : MAC ? [{ name: 'Application', extensions: ['app'] }] : [];
+    const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, { title: `Où se trouve ${B.APPS[id].nom} ?`, properties: ['openFile'], filters, ...(MAC && { defaultPath: '/Applications' }) });
     if (r.canceled) return null;
-    config.moteurs[id] = r.filePaths[0];
+    config.moteurs[id] = (/\.app$/i.test(r.filePaths[0]) && B.programmeDe(r.filePaths[0], B.APPS[id].unix)) || r.filePaths[0];
     ecrire(CONFIG, config);
     return analyser();
   });
-  sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); win.setFullScreen(!!v); });
+  sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); pleinEcran(!!v); });
   sur('effacerNavigation', async () => {
     const s = session.fromPartition(partitionDe(profil));
     await s.clearStorageData();
@@ -594,10 +672,11 @@ function poignees() {
   sur('copies', id => copies.liste(profil.id, id).map(({ id: n, genre, secondes }) => ({ id: n, genre, secondes })));
   sur('remettre', remettre);
   sur('explorer', (dossier, genre, systeme) => explorer(dossier, {
-    jeux: B.SYSTEMES.find(s => s.id === systeme)?.ext, programme: process.platform === 'win32' ? ['exe'] : [''], image: Object.keys(TYPES), fond: [...Object.keys(TYPES), ...VIDEOS],
-  }[genre] || [], [['Téléchargements', 'downloads'], ['Documents', 'documents'], ['Images', 'pictures'], ['Vidéos', 'videos'], ['Bureau', 'desktop']].map(([nom, d]) => ({ nom, chemin: app.getPath(d) })).filter(d => fs.existsSync(d.chemin))));
+    jeux: [B.SYSTEMES.find(s => s.id === systeme)].flatMap(s => (s ? [...s.ext, ...(s.paquets || [])] : [])), programme: process.platform === 'win32' ? ['exe'] : MAC ? ['app'] : [''], image: Object.keys(TYPES), fond: [...Object.keys(TYPES), ...VIDEOS],
+  }[genre] || [], [...(MAC ? [['Applications', '/Applications']] : []), ['Téléchargements', 'downloads'], ['Documents', 'documents'], ['Images', 'pictures'], ['Vidéos', 'videos'], ['Bureau', 'desktop']].map(([nom, d]) => ({ nom, chemin: d.startsWith('/') ? d : app.getPath(d) })).filter(d => fs.existsSync(d.chemin))));
   // Ouvrir Borne avec Windows. Sans argument : dit seulement si c'est activé.
   sur('demarrage', v => {
+    if (MAC) return ouvertureMac(v);
     if (process.platform !== 'win32') return null;
     if (typeof v === 'boolean') app.setLoginItemSettings({ openAtLogin: v, path: process.execPath });
     return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
@@ -607,15 +686,49 @@ function poignees() {
   sur('enregistrerCapture', enregistrerCapture);
   sur('ouvrirCaptures', () => { const d = capturesDe(profil); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
   // Hors du menu pause, Borne n'a plus besoin de rester au-dessus de tout (Explorateur, fenêtres de choix).
-  sur('auDessus', v => win.setAlwaysOnTop(!!v && enPause, 'screen-saver'));
+  sur('auDessus', v => auDessus(!!v && enPause));
+  // Mac : la première demande affiche la question de macOS, ensuite il faut passer par les Réglages.
+  sur('autoriserCaptures', async demander => {
+    if (!MAC) return null;
+    if (demander && systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
+      await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } }).catch(() => []);
+      await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+    }
+    return systemPreferences.getMediaAccessStatus('screen') === 'granted';
+  });
 }
 
+// Ouverture avec la session : un agent de lancement, qui marche aussi pour une application non signée.
+const AGENT = path.join(os.homedir(), 'Library', 'LaunchAgents', 'fr.borne.console.plist');
+function ouvertureMac(v) {
+  const paquet = process.execPath.split('.app/Contents/')[0] + '.app';
+  if (v === false) fs.rmSync(AGENT, { force: true });
+  if (v === true && app.isPackaged) {
+    fs.mkdirSync(path.dirname(AGENT), { recursive: true });
+    const x = paquet.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    fs.writeFileSync(AGENT, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>Label</key><string>fr.borne.console</string><key>ProgramArguments</key><array><string>/usr/bin/open</string><string>${x}</string></array><key>RunAtLoad</key><true/></dict></plist>
+`);
+  }
+  return fs.existsSync(AGENT);
+}
+// Sans menu, un Mac n'aurait ni copier-coller ni Commande-Q.
+const menuMac = () => Menu.buildFromTemplate([
+  { label: 'Borne', submenu: [{ role: 'hide', label: 'Masquer Borne' }, { role: 'hideOthers', label: 'Masquer les autres' }, { type: 'separator' }, { label: 'Quitter Borne', accelerator: 'Command+Q', click: () => quitter() }] },
+  { label: 'Édition', submenu: [{ role: 'undo', label: 'Annuler' }, { role: 'redo', label: 'Rétablir' }, { type: 'separator' }, { role: 'cut', label: 'Couper' }, { role: 'copy', label: 'Copier' }, { role: 'paste', label: 'Coller' }, { role: 'selectAll', label: 'Tout sélectionner' }] },
+  { label: 'Fenêtre', submenu: [{ role: 'minimize', label: 'Réduire' }, { label: 'Plein écran', accelerator: 'Control+Command+F', click: () => envoyer('pleinEcran') }] },
+]);
+
+// Sur Mac, Borne n'ouvre pas de bureau à part : macOS perdrait le jeu en glissant de l'un à l'autre.
+const pleinEcran = v => (MAC ? win.setSimpleFullScreen(v) : win.setFullScreen(v));
 function creerFenetre() {
   win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 720, minHeight: 480, backgroundColor: '#0a0d14', title: 'Borne',
-    icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: config.pleinEcran && !process.argv.includes('--fenetre'),
+    icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: !MAC && config.pleinEcran && !process.argv.includes('--fenetre'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), webviewTag: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
+  if (MAC && config.pleinEcran && !process.argv.includes('--fenetre')) pleinEcran(true);
   win.loadFile(PAGE);
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -646,7 +759,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    Menu.setApplicationMenu(MAC ? menuMac() : null);
     preparer();
     rangerFonds();
     rendreSauvegardes();
@@ -655,7 +768,12 @@ else {
     poignees();
     creerFenetre();
   });
+  if (MAC) app.on('activate', () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); });
   // Ne jamais laisser un jeu gelé derrière soi.
-  app.on('before-quit', () => { if (enCours && enPause) F.degeler(enCours.pid); });
+  app.on('before-quit', () => {
+    if (enCours && enPause) F.degeler(enCours.pid);
+    // Dans ce mode, macOS refuse de fermer la fenêtre, et Borne resterait ouverte.
+    if (MAC && win && !win.isDestroyed() && win.isSimpleFullScreen()) pleinEcran(false);
+  });
   app.on('window-all-closed', () => app.quit());
 }

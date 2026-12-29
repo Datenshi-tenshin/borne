@@ -2,16 +2,21 @@
 const $ = s => document.querySelector(s);
 const vue = $('#vue'), couche = $('#couche'), curseur = $('#curseur');
 const DDG = 'https://duckduckgo.com/';
+const PC = borne.mac ? 'Mac' : 'PC', SYSTEME = borne.mac ? 'macOS' : 'Windows';
 let etat = await borne.etat();
 // Parties en veille du profil en cours : { jeu: { date, moteur } }.
 let reprises = await borne.reprises().catch(() => ({}));
 etat.demarrage = await borne.demarrage().catch(() => null);
+// Mac seulement : sans cette autorisation, pas d'image du jeu dans le menu pause ni de capture.
+etat.capturesPermises = borne.mac ? await borne.autoriserCaptures().catch(() => true) : null;
 const D = etat.profils?.liste?.length ? etat.profils : { actif: null, liste: [] };
 let ecran = 'accueil', filtre = 'tous', choisi = null, enJeu = null, fenetreActive = true, pile = [], manette = null;
 
 const profil = () => D.liste.find(p => p.id === D.actif);
 const jeu = id => etat.jeux.find(j => j.id === id);
 const sys = id => etat.systemes.find(s => s.id === id);
+// Émulateur qui ouvrira ce jeu : celui de la console, sauf si le jeu a le sien.
+const emulateurDe = j => { const s = sys(j.systeme); return s.prets?.find(p => p.cle === j.moteur) || s.pret; };
 const sauver = () => borne.profils(D).catch(() => avis("Impossible d'enregistrer le profil sur le disque."));
 const art = j => j.pochette ? `<span class="pochette"><img src="${esc(j.image)}" alt=""><img src="${esc(j.image)}" alt=""></span>` : j.image ? `<img src="${esc(j.image)}" alt="" ${j.serie ? 'class="entiere"' : ''}>` : paysage(j, sys(j.systeme).teinte);
 // Dans une carte, un petit fond serait flou : la jaquette passe avant.
@@ -151,7 +156,7 @@ function fiche() {
   if (j) {
     decor(j);
     const s = sys(j.systeme), jo = p?.joues[j.id];
-    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits">${reprisePrete(j) ? `<div><dt>Partie en veille</dt><dd>${quand(reprisePrete(j).date)}</dd></div>` : ''}<div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(s.pret.nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${enJeu === j.id || reprisePrete(j) ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
+    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits">${reprisePrete(j) ? `<div><dt>Partie en veille</dt><dd>${quand(reprisePrete(j).date)}</dd></div>` : ''}<div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(emulateurDe(j).nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${enJeu === j.id || reprisePrete(j) ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
     return;
   }
   const d = p?.dossiers.find(x => 'd:' + x.id === choisi);
@@ -195,13 +200,13 @@ const RUBRIQUES = {
   jeux: ['Jeux', ICONES.jeux, () => option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', '', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam') + option('ouvrirJeux', 'Ouvrir le dossier des jeux', etat.dossierJeux)
     + (etat.sources.length ? '<h3>Emplacements ajoutés</h3>' + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join('') : '')],
   ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + option('theme', 'Couleur du thème', 'Menus, boutons et sélection', THEMES[profil()?.theme]?.[0] || 'Automatique') + interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
-  son: ['Son', ICONES.son, () => option('son', 'Volume du PC', 'Monter, baisser ou couper le son') + interrupteur('sons', 'Sons des menus', 'Déplacements, validation et retour', profil()?.sons !== false) + option('musique', "Musique d'accueil", "S'arrête en jeu, sur le web et derrière une autre fenêtre", MUSIQUES.find(([v]) => v === niveauMusique())?.[1])],
+  son: ['Son', ICONES.son, () => option('son', `Volume du ${PC}`, 'Monter, baisser ou couper le son') + interrupteur('sons', 'Sons des menus', 'Déplacements, validation et retour', profil()?.sons !== false) + option('musique', "Musique d'accueil", "S'arrête en jeu, sur le web et derrière une autre fenêtre", MUSIQUES.find(([v]) => v === niveauMusique())?.[1])],
   manette: ['Manette', ICONES.manette, () => option('luminosite', 'Luminosité de la manette', 'Barre lumineuse des manettes PlayStation', nomLumiere()) + option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : '') + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)],
-  emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom + (versionsMoteurs[x.pret.id]?.nouvelle ? `, version ${versionsMoteurs[x.pret.id].nouvelle} disponible` : '') : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? versionsMoteurs[x.pret.id]?.nouvelle ? 'À mettre à jour' : 'Prêt' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
-  captures: ['Captures et navigateur', ICONES.photo, () => option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + option('effacer', 'Effacer les données du navigateur', 'Cookies, connexions et cache')],
+  emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom + (versionsMoteurs[x.pret.id]?.nouvelle ? `, version ${versionsMoteurs[x.pret.id].nouvelle} disponible` : '') : x.conseil?.absent ? `${x.conseil.nom} n'existe pas sur Mac` : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? versionsMoteurs[x.pret.id]?.nouvelle ? 'À mettre à jour' : 'Prêt' : x.conseil?.absent ? 'Indisponible' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
+  captures: ['Captures et navigateur', ICONES.photo, () => option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + (etat.capturesPermises === false ? option('permission', "Autoriser les captures", "macOS demande ton accord pour photographier l'écran") : '') + option('effacer', 'Effacer les données du navigateur', 'Cookies, connexions et cache')],
   maj: ['Mises à jour', ICONES.maj, () => option('maj', nouvelle?.nouvelle ? `Installer la version ${nouvelle.version}` : 'Chercher une mise à jour', nouvelle?.nouvelle ? 'Borne redémarre toute seule' : 'Borne regarde aussi à chaque ouverture', `Version ${etat.version || ''}`)
     + (nouvelle?.nouvelle && nouvelle.notes.length ? `<h3>Nouveautés</h3>${nouvelle.notes.map(n => `<p>${esc(n)}</p>`).join('')}` : '')],
-  marche: ['Démarrage et arrêt', ICONES.marche, () => (typeof etat.demarrage === 'boolean' ? interrupteur('demarrage', 'Ouvrir Borne avec Windows', 'Le PC démarre comme une console', etat.demarrage) : '') + option('quitter', 'Quitter ou éteindre', 'Quitter Borne ou éteindre le PC')],
+  marche: ['Démarrage et arrêt', ICONES.marche, () => (typeof etat.demarrage === 'boolean' ? interrupteur('demarrage', borne.mac ? "Ouvrir Borne à l'ouverture de session" : 'Ouvrir Borne avec Windows', `Le ${PC} démarre comme une console`, etat.demarrage) : '') + option('quitter', 'Quitter ou éteindre', `Quitter Borne ou éteindre le ${PC}`)],
 };
 function reglages() {
   decor(null);
@@ -399,7 +404,7 @@ function choisirImage() {
       depuis(await borne.lirePhoto(url));
     };
     const actions = [
-      ['Choisir une photo sur le PC', async () => { const c = await viaManette('Photo du profil', 'image'); depuis(c === null ? null : await borne.choisirPhoto(c)); }, 'JPG, PNG, WebP ou GIF'],
+      [`Choisir une photo sur le ${PC}`, async () => { const c = await viaManette('Photo du profil', 'image'); depuis(c === null ? null : await borne.choisirPhoto(c)); }, 'JPG, PNG, WebP ou GIF'],
       ["Utiliser l'image d'un jeu", () => galerie("Image d'un jeu", etat.jeux.filter(j => j.image).map(j => ({ url: j.image, nom: j.titre })), "Aucun jeu n'a encore d'image.")],
       ['Utiliser une capture', async () => galerie('Captures', await borne.captures(), 'Aucune capture pour le moment.')],
     ];
@@ -503,7 +508,14 @@ async function sauvegardes(id) {
     if (r.erreur) message("La sauvegarde n'a pas changé", r.erreur); else avis('Sauvegarde remise en place');
   }]]), quoi(c)]));
 }
-const moteurDe = j => { const m = sys(j.systeme).pret; return m && ReglagesJeu.CHOIX[m.id] ? m.id : null; };
+const moteurDe = j => { const m = emulateurDe(j); return m && !m.sansImage && ReglagesJeu.CHOIX[m.id] ? m.id : null; };
+function choisirMoteurJeu(id) {
+  const j = jeu(id), poser = async cle => majEtat(await borne.moteurJeu(id, cle), 'Émulateur du jeu enregistré');
+  menu('Émulateur', `${j.titre}. Chaque émulateur a ses propres sauvegardes : en changer ne les efface pas, mais ta partie peut ne pas y apparaître.`, [
+    ['Automatique', () => poser(null), j.systeme === 'nds' ? "Celui où se trouve ta partie la plus récente" : 'Le premier disponible', '', `<em>${j.moteurChoisi ? '' : 'Choisi'}</em>`],
+    ...sys(j.systeme).prets.map(p => [p.nom, () => poser(p.cle), '', '', `<em>${j.moteurChoisi === p.cle ? 'Choisi' : ''}</em>`]),
+  ]);
+}
 function reglagesImage(id) {
   const j = jeu(id), c = ReglagesJeu.CHOIX[moteurDe(j)], tous = profil().image ||= {}, r = tous[id] || {}, conseil = profil().conseils ? ReglagesJeu.CONSEILS[moteurDe(j)] || {} : {};
   const nomDe = (k, v) => c[k][1].find(([x]) => x === v)?.[1];
@@ -553,7 +565,7 @@ function choisirFond() {
   const e = ouvrir(`<div class="panneau menu liste fonds"><h1>Fond d'écran</h1><p>Il s'affiche partout sauf sur un jeu, qui garde son propre fond.</p>
   <div class="vignettes"><button data-f=""><span class="vig">${paysage({ titre: 'Borne', systeme: '' }, 222)}</span>Par défaut</button>${Object.entries(Fonds.SCENES).map(([k, s]) => `<button data-f="${k}"><canvas class="vig" width="240" height="135"></canvas>${s.nom}</button>`).join('')}</div>
   <h2>Couleur des fonds animés</h2><div class="avatars couleurs">${TEINTES.map((t, i) => `<button data-c="${t}" aria-label="Couleur ${i + 1}" style="background:hsl(${t} 62% 46%)"></button>`).join('')}</div>
-  <h2>À toi</h2>${ligne('', 'Image ou vidéo du PC', 'JPG, PNG, GIF, MP4, WebM', '', 'data-s="fichier"')}${ligne('', 'Une capture d\'écran', 'Prise depuis le menu pause', '', 'data-s="capture"')}
+  <h2>À toi</h2>${ligne('', `Image ou vidéo du ${PC}`, 'JPG, PNG, GIF, MP4, WebM', '', 'data-s="fichier"')}${ligne('', 'Une capture d\'écran', 'Prise depuis le menu pause', '', 'data-s="capture"')}
   <button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(true); } });
   const montrer = () => {
     const f = p.fond;
@@ -610,7 +622,7 @@ function changerImage(id, fond) {
     Object.assign(j, r); dessiner(true); avis(fond ? 'Fond changé' : 'Image changée');
   };
   menu(fond ? 'Fond du jeu' : 'Image du jeu', fond ? `${j.titre}. Ton fond d'écran, dans Réglages, ne change pas.` : j.titre, [
-    ['Choisir une image sur le PC', () => poser('fichier'), 'JPG, PNG, WebP, GIF ou BMP'],
+    [`Choisir une image sur le ${PC}`, () => poser('fichier'), 'JPG, PNG, WebP, GIF ou BMP'],
     ['Utiliser une capture', async () => { const l = await borne.captures(); if (!l.length) return message('Captures', 'Aucune capture pour le moment.'); const url = await choisirDans('Captures', l); if (url) poser(url); }],
     ...((fond ? j.fondChoisi : j.choisie) ? [["Remettre l'image d'origine", async () => { await poser('origine'); chercherJaquettes(); }]] : []),
   ]);
@@ -662,6 +674,7 @@ function options(id) {
       ...p.dossiers.map(d => { const dedans = d.jeux.includes(id); return [d.nom, () => { d.jeux = dedans ? d.jeux.filter(x => x !== id) : [...d.jeux, id]; sauver(); avis(dedans ? `Retiré de ${d.nom}` : `Ajouté à ${d.nom}`); dessiner(true); }, '', `<em>${dedans ? 'Retirer' : ''}</em>`]; }),
       ['Nouveau dossier', () => nouveauDossier(id)]])],
     ['Sauvegardes', () => sauvegardes(id), 'Revenir à une partie précédente'],
+    ...(sys(j.systeme).prets?.length > 1 ? [['Émulateur', () => choisirMoteurJeu(id), emulateurDe(j).nom]] : []),
     ...(moteurDe(j) ? [["Réglages d'image", () => reglagesImage(id), "Résolution, format et fluidité"]] : []),
     ["Changer l'image", () => changerImage(id)],
     ['Changer le fond', () => changerImage(id, true)],
@@ -723,7 +736,7 @@ const PAUSE = {
     if (!r) return avis("La capture n'a pas pu être enregistrée.");
     infosPause.capture = true;
     ecranJeu.querySelector('[data-p=capture] small').textContent = 'Enregistrée';
-    avis('Capture enregistrée dans Documents, Borne, Captures');
+    avis(borne.mac ? 'Capture enregistrée dans ton dossier personnel, Borne, Captures' : 'Capture enregistrée dans Documents, Borne, Captures');
   },
   accueil: () => quitterMenu(() => aller('accueil')), web: () => quitterMenu(() => aller('web')), reglages: () => quitterMenu(() => aller('reglages')),
   profil: () => gererProfil(), fiche: () => ficheJeu(), captures: () => captures(), son: () => son(), alimentation: () => alimentation(),
@@ -761,11 +774,11 @@ function ficheJeu() {
   });
 }
 const confirmerFermeture = () => (veillable(jeu(enJeu))
-  ? message(`Fermer ${jeu(enJeu).titre} ?`, `En veille, tu reprendras exactement ici. En fermant le jeu, ce qui n'est pas sauvegardé sera perdu.${sys(jeu(enJeu).systeme).pret.id === 'rpcs3' ? " Si le jeu te pose une question (Oui ou Non), réponds avant de le mettre en veille." : ''}`, [['Annuler', () => {}], ['Mettre en veille', () => mettreEnVeille()], ['Fermer le jeu', () => borne.arreter()]])
+  ? message(`Fermer ${jeu(enJeu).titre} ?`, `En veille, tu reprendras exactement ici. En fermant le jeu, ce qui n'est pas sauvegardé sera perdu.${emulateurDe(jeu(enJeu)).id === 'rpcs3' ? " Si le jeu te pose une question (Oui ou Non), réponds avant de le mettre en veille." : ''}`, [['Annuler', () => {}], ['Mettre en veille', () => mettreEnVeille()], ['Fermer le jeu', () => borne.arreter()]])
   : message(`Fermer ${jeu(enJeu).titre} ?`, "Ce qui n'est pas sauvegardé dans le jeu sera perdu.", [['Annuler', () => {}], ['Fermer le jeu', () => borne.arreter()]]));
 // Émulateurs capables de garder une partie telle quelle (src/reprise.js).
-const veillable = j => ['pcsx2', 'rpcs3', 'azahar', 'ppsspp'].includes(sys(j.systeme).pret?.id);
-const reprisePrete = j => reprises[j.id]?.moteur && reprises[j.id].moteur === sys(j.systeme).pret?.id ? reprises[j.id] : null;
+const veillable = j => { const m = emulateurDe(j); return !!m && !m.sansVeille && ['pcsx2', 'rpcs3', 'azahar', 'ppsspp'].includes(m.id); };
+const reprisePrete = j => reprises[j.id]?.moteur && reprises[j.id].moteur === emulateurDe(j)?.id ? reprises[j.id] : null;
 async function mettreEnVeille(apres = null) {
   if (occupe || !enJeu) return;
   if (borne.demo) return borne.arreter();
@@ -799,7 +812,7 @@ async function captures() {
   });
 }
 function son() {
-  const e = ouvrir(`<div class="panneau boite"><h1>Volume du PC</h1><div class="boutons"><button class="btn" data-v="moins">Moins fort</button><button class="btn fort" data-v="plus">Plus fort</button><button class="btn" data-v="muet">Couper ou remettre</button><button class="btn" data-v="">Fermer</button></div></div>`);
+  const e = ouvrir(`<div class="panneau boite"><h1>Volume du ${PC}</h1><div class="boutons"><button class="btn" data-v="moins">Moins fort</button><button class="btn fort" data-v="plus">Plus fort</button><button class="btn" data-v="muet">Couper ou remettre</button><button class="btn" data-v="">Fermer</button></div></div>`);
   e.addEventListener('click', async ev => { const b = ev.target.closest('[data-v]'); if (!b) return; if (!b.dataset.v) return fermer(); siDemo(await borne.volume(b.dataset.v)); });
 }
 /* ---------- Lumière de la manette ---------- */
@@ -920,8 +933,8 @@ function alimentation() {
   const confirmer = (titre, texte, oui, f) => message(titre, texte, [['Annuler', () => {}], [oui, f]]);
   menu('Alimentation', enJeu ? jeu(enJeu).titre : '', [
     ...(enJeu ? [['Fermer le jeu', () => confirmerFermeture(), "Revenir à l'accueil de Borne"]] : []),
-    ['Quitter Borne', () => confirmer('Quitter Borne ?', sauvegarde, 'Quitter', async () => siDemo(await borne.quitter())), enJeu ? 'Ferme aussi le jeu' : 'Revenir à Windows'],
-    ['Éteindre le PC', () => confirmer('Éteindre le PC ?', `${sauvegarde} Pense aussi aux autres programmes ouverts.`, 'Éteindre', async () => siDemo(await borne.eteindre()))],
+    ['Quitter Borne', () => confirmer('Quitter Borne ?', sauvegarde, 'Quitter', async () => siDemo(await borne.quitter())), enJeu ? 'Ferme aussi le jeu' : `Revenir à ${SYSTEME}`],
+    [`Éteindre le ${PC}`, () => confirmer(`Éteindre le ${PC} ?`, `${sauvegarde} Pense aussi aux autres programmes ouverts.`, 'Éteindre', async () => siDemo(await borne.eteindre()))],
   ]);
 }
 
@@ -1016,7 +1029,7 @@ function moteur(id) {
   if (!c) return message(s.nom, s.note || '');
   const coeur = c.coeur && c.installe && !s.pret;
   const v = s.pret && versionsMoteurs[s.pret.id];
-  const texte = [s.pret ? `Utilise ${s.pret.nom}${v ? `, version ${v.version}` : ''}.${v?.nouvelle ? ` La version ${v.nouvelle} est disponible sur le site officiel. Tes sauvegardes ne changent pas, mais une partie en veille peut devenir illisible.` : ''}` : coeur ? `RetroArch est installé, mais il lui manque le cœur « ${c.coeur} ». Dans RetroArch : Menu principal, Mise à jour en ligne, Téléchargeur de cœurs.` : `Il manque ${c.nom}. S'il est déjà sur ce PC, indique où il se trouve.`, s.note].filter(Boolean).join(' ');
+  const texte = [s.pret ? `Utilise ${s.pret.nom}${v ? `, version ${v.version}` : ''}.${v?.nouvelle ? ` La version ${v.nouvelle} est disponible sur le site officiel. Tes sauvegardes ne changent pas, mais une partie en veille peut devenir illisible.` : ''}` : coeur ? `RetroArch est installé, mais il lui manque le cœur « ${c.coeur} ». Dans RetroArch : Menu principal, Mise à jour en ligne, Téléchargeur de cœurs.` : c.absent ? `${c.nom} n'existe pas sur Mac : cette console n'y est pas jouable.` : `Il manque ${c.nom}. S'il est déjà sur ce ${PC}, indique où il se trouve.`, s.note].filter(Boolean).join(' ');
   menu(s.nom, texte, [
     [`Indiquer où se trouve ${c.nom}`, async () => { const ch = await viaManette(`Où se trouve ${c.nom} ?`, 'programme'); if (ch !== null) majEtat(await borne.choisirMoteur(c.id, ch), 'Émulateur enregistré'); }],
     [`Ouvrir le site de ${c.nom}`, async () => siDemo(await borne.ouvrirSite(c.id))],
@@ -1051,6 +1064,7 @@ const ACTIONS = {
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
   luminosite: () => luminosite(), testerManette: () => testerManette(), son: () => son(), gererProfil: () => gererProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
+  permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },
   sons: () => { const p = profil(); p.sons = p.sons === false; sauver(); dessiner(true); },
   musique: () => menu("Musique d'accueil", '', MUSIQUES.map(([v, n]) => [n, () => { profil().musique = v; sauver(); dessiner(true); }, '', `<em>${v === niveauMusique() ? 'Choisi' : ''}</em>`])),
@@ -1149,6 +1163,7 @@ addEventListener('keydown', e => {
   if (l === 'q' || k === 'PageUp') onglet(-1); else if (l === 'e' || k === 'PageDown') onglet(1);
   else if (l === 'f') { const id = idActif(); if (id) favori(id); } else if (l === 'm') menuJeu(); else if (l === 'y' || k === '/') { e.preventDefault(); chercher(); }
 });
+borne.sur('pleinEcran', () => ACTIONS.pleinEcran());
 borne.sur('focus', v => { fenetreActive = v; relacher = true; rythme(); });
 borne.sur('navigateur', a => { if (ecran === 'web') { if (a === 'fermer') aller('accueil'); else { $('#adresse').focus(); $('#adresse').select(); } } });
 

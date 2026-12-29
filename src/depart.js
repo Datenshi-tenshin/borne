@@ -4,7 +4,7 @@ const { app } = require('electron');
 const path = require('node:path');
 const maj = require('./maj');
 
-const racine = process.env.BORNE_DOSSIER || path.join(app.getPath('documents'), 'Borne');
+const racine = require('./racine');
 if (process.env.BORNE_DOSSIER) app.setPath('userData', path.join(racine, '.navigateur'));
 // Borne déjà ouverte : celle-ci s'arrête là (main.js de la première passe devant), sans compter comme un essai.
 let choix = null;

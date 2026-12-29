@@ -9,11 +9,11 @@
  {"id":"n64","nom":"Nintendo 64","teinte":142,"support":"cartouche","ext":["z64","n64","v64"],"moteurs":["core:mupen64plus_next"]},
  {"id":"gc","nom":"GameCube","alias":["gamecube","ngc"],"teinte":255,"support":"disque","ext":["iso","rvz","gcm","gcz","ciso"],"moteurs":["app:dolphin","core:dolphin"]},
  {"id":"wii","nom":"Wii","teinte":190,"support":"disque","ext":["iso","rvz","wbfs","gcz","wad"],"moteurs":["app:dolphin","core:dolphin"]},
- {"id":"wiiu","nom":"Wii U","teinte":196,"support":"disque","ext":["wua","wud","wux","rpx"],"moteurs":["app:cemu"]},
+ {"id":"wiiu","nom":"Wii U","teinte":196,"support":"disque","ext":["wua","wud","wux","rpx"],"moteurs":["app:cemu"],"note":"Un jeu encore chiffré (.wud, .wux) a besoin de sa clé, extraite de ta propre console, dans le fichier keys.txt de Cemu."},
  {"id":"gb","nom":"Game Boy","teinte":84,"support":"cartouche","ext":["gb","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gbc","nom":"Game Boy Color","teinte":320,"support":"cartouche","ext":["gbc","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gba","nom":"Game Boy Advance","teinte":246,"support":"cartouche","ext":["gba","zip"],"moteurs":["core:mgba"]},
- {"id":"nds","nom":"Nintendo DS","teinte":212,"support":"cartouche","ext":["nds"],"moteurs":["core:melondsds","core:melonds","core:desmume"]},
+ {"id":"nds","nom":"Nintendo DS","teinte":212,"support":"cartouche","ext":["nds"],"moteurs":["core:melondsds","core:melonds","core:noods","core:desmume"]},
  {"id":"3ds","nom":"Nintendo 3DS","alias":["n3ds"],"teinte":178,"support":"cartouche","ext":["3ds","cci","cxi","3dsx"],"moteurs":["app:azahar","core:azahar","core:citra"]},
  {"id":"switch","nom":"Nintendo Switch","alias":["ns"],"teinte":2,"support":"cartouche","ext":["nsp","xci","nro"],"moteurs":["app:eden"],"note":"Eden a besoin des clés et du firmware de ta propre console."},
  {"id":"mastersystem","nom":"Master System","alias":["sms"],"teinte":356,"support":"cartouche","ext":["sms","zip"],"moteurs":["core:genesis_plus_gx"]},
@@ -23,5 +23,5 @@
  {"id":"xbox","nom":"Xbox","teinte":110,"support":"disque","ext":["iso"],"moteurs":["app:xemu"],"note":"BIOS et image de disque dur Xbox à configurer dans xemu."},
  {"id":"xbox360","nom":"Xbox 360","alias":["x360"],"teinte":96,"support":"disque","ext":["iso","xex"],"moteurs":["app:xenia"]},
  {"id":"arcade","nom":"Arcade","alias":["mame","fbneo"],"teinte":42,"support":"cartouche","ext":["zip","7z"],"moteurs":["core:fbneo","core:mame"]},
- {"id":"pc","nom":"PC","alias":["windows"],"teinte":206,"support":"disque","ext":["lnk","url"],"moteurs":["systeme"],"note":"Dépose ici les raccourcis de tes jeux PC."}
+ {"id":"pc","nom":"PC","alias":["windows"],"teinte":206,"support":"disque","ext":["lnk","url"],"moteurs":["systeme"],"note":"Dépose ici les raccourcis de tes jeux PC.","mac":{"nom":"Mac","ext":["webloc","url"],"paquets":["app"],"note":"Dépose ici tes jeux Mac, ou choisis-les dans Applications."}}
 ]
