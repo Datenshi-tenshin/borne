@@ -12,7 +12,7 @@ const { trophees } = require('./trophees');
 const jaquettes = require('./jaquettes');
 const P = require('./profils');
 const image = require('./image');
-const { idTitre } = require('./n3ds');
+const { idTitre, corriger } = require('./n3ds');
 const { explorer } = require('./explorer');
 const C = require('./copies');
 const maj = require('./maj');
@@ -283,7 +283,10 @@ async function lancer(id, manette = {}) {
     return erreur ? { erreur } : { externe: true };
   }
   fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
-  const [exe, args] = B.commande(moteur, jeu.id, path.join(RACINE, 'retroarch-borne.cfg'));
+  let fichier = jeu.id;
+  const double = path.join(CACHE, '3ds');
+  if (jeu.systeme === '3ds') try { fichier = corriger(jeu.id, double) || jeu.id; } catch (e) { console.warn('Jeu 3DS :', e.message); }
+  const [exe, args] = B.commande(moteur, fichier, path.join(RACINE, 'retroarch-borne.cfg'));
   if (moteur.id === 'rpcs3') {
     try {
       const profil = profilManette(exe, jeu.serie, manette);
@@ -336,6 +339,7 @@ async function lancer(id, manette = {}) {
     enPause = false;
     partie = derniereImage = null;
     fs.closeSync(journal);
+    if (fichier !== jeu.id) try { fs.rmSync(double, { recursive: true, force: true }); } catch { /* effacé au prochain lancement */ }
     let garde = false, note = null;
     if (veilleuse) {
       try { garde = reprises.finir(veilleuse, { secondes, plantage, veille: enfant.veille }); } catch (e) { console.warn('Partie en veille :', e.message); }
@@ -368,12 +372,19 @@ function montrerBorne() {
   if (MAC) app.focus({ steal: true });
   win.focus();
 }
-// Un émulateur lancé par Borne n'est pas mis devant par macOS : on s'en charge dès qu'il est prêt.
+// Un émulateur lancé par Borne n'est pas mis devant par macOS. Son plein écran ouvre un autre bureau, parfois après coup :
+// on attend que sa fenêtre existe, puis on vérifie qu'elle est vraiment à l'écran.
 async function mettreDevant(enfant) {
-  for (let i = 0; i < 40 && enCours === enfant; i++) {
+  for (let i = 0, vue = 0, essai = -9; i < 120 && enCours === enfant && vue < 4; i++) {
     await attendre(500);
-    if (enCours !== enfant || enPause) continue;
-    if (F.fenetreDevant() === enfant.pid) return;
+    if (enCours !== enfant || enPause) { vue = 0; continue; }
+    const ou = F.affichage(enfant.pid);
+    if (ou === 'visible') { vue++; continue; }
+    vue = 0;
+    if (ou === 'absente' || i - essai < 5) continue;
+    essai = i;
+    // Déjà actif sans être visible : macOS ne change de bureau que si une autre application passe devant entre-temps.
+    if (F.fenetreDevant() === enfant.pid) { montrerBorne(); await attendre(900); if (enCours !== enfant || enPause) continue; }
     F.premierPlan(enfant.pid);
   }
 }

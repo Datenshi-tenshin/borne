@@ -36,7 +36,27 @@ if (process.platform === 'darwin') {
     const envoi = (retour, ...types) => objc.func('objc_msgSend', retour, ['void *', 'void *', ...types]);
     const objet = envoi('void *'), objetInt = envoi('void *', 'int'), entier = envoi('int'), option = envoi('bool', 'ulong'), repond = envoi('bool', 'void *'), ceder = envoi('void', 'void *');
     const appli = pid => objetInt(classe('NSRunningApplication'), sel('runningApplicationWithProcessIdentifier:'), pid);
+    const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics'), cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation');
+    const listeFenetres = cg.func('void *CGWindowListCopyWindowInfo(uint32 option, uint32 fenetre)'), liberer = cf.func('void CFRelease(void *objet)');
+    const rang = envoi('void *', 'ulong'), combien = envoi('ulong'), cherche = envoi('void *', 'void *'), chaine = envoi('void *', 'str');
+    const valeur = (d, cle) => cherche(d, sel('objectForKey:'), chaine(classe('NSString'), sel('stringWithUTF8String:'), cle));
+    const nombre = (d, cle) => { const n = d && valeur(d, cle); return n ? entier(n, sel('intValue')) : 0; };
     m = {
+      // Surface de la plus grande fenêtre d'un programme : à l'écran en ce moment, ou n'importe où (autre bureau compris).
+      surface: (pid, ici) => {
+        const l = listeFenetres(ici ? 1 : 0, 0);
+        if (!l) return 0;
+        try {
+          let max = 0;
+          for (let i = 0, n = Number(combien(l, sel('count'))); i < n; i++) {
+            const f = rang(l, sel('objectAtIndex:'), i);
+            if (nombre(f, 'kCGWindowOwnerPID') !== pid) continue;
+            const b = valeur(f, 'kCGWindowBounds');
+            max = Math.max(max, nombre(b, 'Width') * nombre(b, 'Height'));
+          }
+          return max;
+        } finally { liberer(l); }
+      },
       devant: () => { const a = objet(objet(classe('NSWorkspace'), sel('sharedWorkspace')), sel('frontmostApplication')); return a ? entier(a, sel('processIdentifier')) : null; },
       activer: pid => {
         const a = appli(pid);
@@ -48,6 +68,11 @@ if (process.platform === 'darwin') {
       },
     };
   } catch (e) { console.warn('Premier plan indisponible :', e.message); }
+}
+// Où en est la fenêtre d'un jeu sur Mac : 'absente', 'ailleurs' (ouverte sur un autre bureau) ou 'visible'.
+function affichage(pid) {
+  if (!m || m.surface(pid, false) < 30000) return 'absente';
+  return m.surface(pid, true) >= 30000 && m.devant() === pid ? 'visible' : 'ailleurs';
 }
 const osascript = (...lignes) => execFile('/usr/bin/osascript', lignes.flatMap(l => ['-e', l]), e => { if (e) console.warn('osascript :', e.message); });
 
@@ -138,4 +163,4 @@ async function touches(pid, codes) {
 
 const eteindreMac = () => osascript('tell application "System Events" to shut down');
 
-module.exports = { eteindreMac, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };
+module.exports = { affichage, eteindreMac, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };

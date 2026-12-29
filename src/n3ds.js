@@ -1,4 +1,4 @@
-// Lit le titre et l'icône d'un jeu 3DS non chiffré (.cci, .3ds, .cxi).
+// Lit le titre et l'icône d'un jeu 3DS non chiffré (.cci, .3ds, .cxi), et corrige ceux qui se disent chiffrés à tort.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -13,7 +13,7 @@ function lireSmdh(fichier) {
   try {
     let base = 0, tete = lire(0, BLOC);
     if (tete.toString('latin1', 0x100, 0x104) === 'NCSD') { base = tete.readUInt32LE(0x120) * BLOC; tete = lire(base, BLOC); }
-    if (tete.length < BLOC || tete.toString('latin1', 0x100, 0x104) !== 'NCCH' || !(tete[0x18f] & 4)) return null; // absent ou chiffré
+    if (tete.length < BLOC || tete.toString('latin1', 0x100, 0x104) !== 'NCCH') return null; // chiffré, la table ci-dessous est illisible
     const exefs = base + tete.readUInt32LE(0x1a0) * BLOC, table = lire(exefs, BLOC);
     for (let i = 0; i < 10 && (i + 1) * 16 <= table.length; i++) {
       if (table.toString('latin1', i * 16, i * 16 + 8).replace(/\0.*$/s, '') !== 'icon') continue;
@@ -22,6 +22,36 @@ function lireSmdh(fichier) {
     }
     return null;
   } finally { fs.closeSync(fd); }
+}
+
+// Certaines copies sont en clair, mais leur en-tête les annonce encore chiffrées : les émulateurs les refusent.
+// Rend la place de l'octet à corriger, ou null. Un contenu vraiment chiffré n'est jamais concerné.
+function drapeauFaux(fichier) {
+  const fd = fs.openSync(fichier, 'r');
+  const lire = (p, n) => { const b = Buffer.alloc(n); fs.readSync(fd, b, 0, n, p); return b; };
+  try {
+    let base = 0, t = lire(0, BLOC);
+    if (t.toString('latin1', 0x100, 0x104) === 'NCSD') { base = t.readUInt32LE(0x120) * BLOC; t = lire(base, BLOC); }
+    if (t.toString('latin1', 0x100, 0x104) !== 'NCCH' || t[0x18f] & 4) return null;
+    const exefs = t.readUInt32LE(0x1a0) * BLOC, romfs = t.readUInt32LE(0x1b0) * BLOC;
+    if (!exefs || !romfs || lire(base + exefs, 8).toString('latin1') !== '.code\0\0\0' || lire(base + romfs, 4).toString('latin1') !== 'IVFC') return null;
+    return base + 0x18f;
+  } finally { fs.closeSync(fd); }
+}
+// Le fichier de la personne n'est pas touché : l'émulateur reçoit un double qui ne prend pas de place (APFS), effacé après la partie.
+function corriger(fichier, dossier) {
+  const place = drapeauFaux(fichier);
+  if (place === null) return null;
+  fs.rmSync(dossier, { recursive: true, force: true });
+  fs.mkdirSync(dossier, { recursive: true });
+  const double = path.join(dossier, path.basename(fichier));
+  try {
+    fs.copyFileSync(fichier, double, fs.constants.COPYFILE_FICLONE_FORCE);
+    fs.chmodSync(double, 0o600);
+    const fd = fs.openSync(double, 'r+');
+    try { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, place); b[0] |= 4; fs.writeSync(fd, b, 0, 1, place); } finally { fs.closeSync(fd); }
+    return double;
+  } catch (e) { fs.rmSync(dossier, { recursive: true, force: true }); throw e; }
 }
 
 // Identifiant du jeu : lisible même quand le reste est chiffré.
@@ -69,7 +99,7 @@ const nom = (smdh, langue) => smdh.toString('utf16le', 8 + langue * 0x200, 8 + l
 
 function infos(chemin, cache) {
   const s = fs.statSync(chemin);
-  const cle = crypto.createHash('sha1').update(`${chemin}|${s.size}|${s.mtimeMs}`).digest('hex').slice(0, 20);
+  const cle = crypto.createHash('sha1').update(`2|${chemin}|${s.size}|${s.mtimeMs}`).digest('hex').slice(0, 20);
   const fiche = path.join(cache, `${cle}.json`);
   try { return JSON.parse(fs.readFileSync(fiche, 'utf8')); } catch { /* pas encore en cache */ }
   const smdh = lireSmdh(chemin);
@@ -82,4 +112,4 @@ function infos(chemin, cache) {
   fs.writeFileSync(fiche, JSON.stringify(r));
   return r;
 }
-module.exports = { infos, idTitre };
+module.exports = { infos, idTitre, drapeauFaux, corriger };
