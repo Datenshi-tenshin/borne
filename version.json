@@ -1,8 +1,9 @@
 {
- "version": "0.18.7",
- "sha256": "735e42862ed0fdeac85ad5f707c9ac3f04b7e29cc6a819f4a0b71af28cb03478",
+ "version": "0.18.8",
+ "sha256": "ff2389d72d552de64620baa2c1d0ad9adc6931c3624482763710fea1f5f91136",
  "electron": "45.8.2",
  "notes": [
-  "Notifications en haut à gauche, comme sur PlayStation, avec l'image du jeu"
+  "Un jeu rangé dans un dossier quitte l'accueil",
+  "Un dossier s'ouvre dans une fenêtre avec ses jeux, comme sur PS5"
  ]
 }
