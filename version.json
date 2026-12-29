@@ -1,10 +1,8 @@
 {
- "version": "0.16.0",
- "sha256": "3b64b38eb69bf3d767e4a9111b415cbd3be83fe1e24435f8ddb7e234518b9ea2",
+ "version": "0.17.0",
+ "sha256": "a87409bde4cd984f68e70f57ee9f9134901f531053d7dc8f0959ed1728e7320d",
  "electron": "45.8.2",
  "notes": [
-  "Mise en veille : ferme un jeu PS2, PS3 ou 3DS et reprends-le exactement au même endroit",
-  "Les interrupteurs suivent la couleur du thème",
-  "Fondu des fonds d'écran plus doux"
+  "PS Vita : les jeux installés dans Vita3K apparaissent sur l'accueil"
  ]
 }
