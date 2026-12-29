@@ -4,6 +4,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const { pathToFileURL } = require('node:url');
+const cloner = require('./cloner');
 
 const BLOC = 0x200, SMDH = 0x36c0;
 
@@ -46,7 +47,7 @@ function corriger(fichier, dossier) {
   fs.mkdirSync(dossier, { recursive: true });
   const double = path.join(dossier, path.basename(fichier));
   try {
-    fs.copyFileSync(fichier, double, fs.constants.COPYFILE_FICLONE_FORCE);
+    cloner(fichier, double);
     fs.chmodSync(double, 0o600);
     const fd = fs.openSync(double, 'r+');
     try { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, place); b[0] |= 4; fs.writeSync(fd, b, 0, 1, place); } finally { fs.closeSync(fd); }
