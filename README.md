@@ -37,9 +37,10 @@ Réglages, Écran et affichage, Fond d'écran : six fonds animés et leur couleu
 ## Ambiance et thèmes
 Réglages, Son : sons des menus et musique d'accueil, fabriqués par Borne. La musique s'arrête en jeu, sur le web et derrière une autre fenêtre.
 Réglages, Écran et affichage, Couleur du thème : sept couleurs, ou automatique.
+Le volume de l'ordinateur se règle dans Réglages, Son, et dans le menu du bouton PS (`src/volume.js` : Core Audio sous Windows, AppleScript sur Mac).
 
 ## Mises à jour
-Réglages, Mises à jour. Borne regarde à chaque ouverture la branche `maj` de ce dépôt, vérifie le fichier et redémarre dessus. Les mises à jour sont dans `Documents\Borne\maj` : supprimer ce dossier ramène la version d'origine. Une mise à jour qui ne démarre pas deux fois de suite est ignorée.
+Réglages, Système. Borne regarde à chaque ouverture la branche `maj` de ce dépôt, vérifie le fichier et redémarre dessus. Les mises à jour sont dans `Documents\Borne\maj` : supprimer ce dossier ramène la version d'origine. Une mise à jour qui ne démarre pas deux fois de suite est ignorée.
 `outils/publier.sh` prépare et envoie une version (sans changement du moteur Electron).
 
 ## Manette
@@ -58,6 +59,8 @@ Une fois par jour, Borne regarde sur GitHub si PPSSPP, PCSX2, RPCS3, Azahar ou V
 ## Profils
 Un jeu rangé dans un dossier quitte l'accueil : le dossier s'y ouvre dans une fenêtre. La bibliothèque montre toujours tous les jeux.
 
+Chaque profil a sa page : temps de jeu, derniers jeux, favoris. Réglages, Profils : ouvrir Borne sur « Qui joue ? » ou sur le dernier profil.
+
 Chaque profil a ses favoris, dossiers, temps de jeu, réglages, fond d'écran, captures, connexions du navigateur, sauvegardes et trophées.
 Le premier profil est le principal : il garde les sauvegardes d'origine des émulateurs et ne peut pas être supprimé. Les autres commencent à zéro.
 Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, PPSSPP, Azahar, Vita3K, Eden et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
@@ -68,7 +71,7 @@ Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS
 Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaquette de libretro-thumbnails. « Changer le fond » dans les options du jeu.
 Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
 PS Vita : Vita3K, avec le logiciel système de la console. Un jeu s'installe dans Vita3K (un .pkg demande la licence de ta propre console), puis il apparaît dans Borne.
-Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
+Réglages, Système : ouvrir Borne avec Windows.
 
 ## Mise en veille
 Bouton PS, Fermer le jeu, « Mettre en veille » : l'émulateur garde la partie telle quelle, puis « Reprendre » sur l'accueil la rouvre au même endroit. Une partie en veille par jeu et par profil, dans `Documents\Borne\Sauvegardes\reprises`.

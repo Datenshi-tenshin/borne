@@ -171,7 +171,7 @@ function fiche() {
   if (j) {
     decor(j);
     const s = sys(j.systeme), jo = p?.joues[j.id];
-    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits">${reprisePrete(j) ? `<div><dt>Partie en veille</dt><dd>${quand(reprisePrete(j).date)}</dd></div>` : ''}<div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(emulateurDe(j).nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${enJeu === j.id || reprisePrete(j) ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
+    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits">${reprisePrete(j) ? `<div><dt>Partie en veille</dt><dd>${quand(reprisePrete(j).date)}</dd></div>` : ''}<div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(emulateurDe(j).nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${ICONES.jouer}${enJeu === j.id || reprisePrete(j) ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn seul" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
     return;
   }
   const d = p?.dossiers.find(x => 'd:' + x.id === choisi);
@@ -180,7 +180,7 @@ function fiche() {
     web: ['Navigateur', 'Recherche avec DuckDuckGo, sans quitter la console.', 'web', 'Ouvrir'],
     nouveau: ['Nouveau dossier', 'Range tes jeux comme tu veux : par série, par humeur, par joueur.', 'nouveau', 'Créer'],
     biblio: ['Bibliothèque', `${etat.jeux.length} jeux, classés par console.`, 'biblio', 'Ouvrir'] }[choisi];
-  $('#fiche').innerHTML = `<h1>${esc(titre)}</h1><p>${esc(texte)}</p><div class="boutons"><button class="btn fort" data-a="tuile" data-cle="jouer">${b}</button>${a === 'dossier' ? `<button class="btn" data-a="optionsDossier" data-id="${esc(d.id)}">${ICONES.points}Modifier</button>` : ''}</div>`;
+  $('#fiche').innerHTML = `<h1>${esc(titre)}</h1><p>${esc(texte)}</p>${d && d.jeux.length ? `<div class="apercus">${jouables(d.jeux).slice(0, 8).map(j => `<span class="mini">${art(j)}</span>`).join('')}</div>` : ''}<div class="boutons"><button class="btn fort" data-a="tuile" data-cle="jouer">${b}</button>${a === 'dossier' ? `<button class="btn" data-a="optionsDossier" data-id="${esc(d.id)}">${ICONES.points}Modifier</button>` : ''}</div>`;
 }
 
 let recherche = '';
@@ -210,27 +210,49 @@ let rubrique = 'profils';
 const bascule = oui => `<span class="bascule ${oui ? 'oui' : ''}"></span>`;
 const interrupteur = (a, titre, sous, oui) => ligne(a, titre, sous, bascule(oui), `role="switch" aria-checked="${!!oui}" data-cle="r:${a}"`);
 const option = (a, titre, sous, valeur) => ligne(a, titre, sous, valeur ? `<em>${esc(valeur)}</em>` : '', `data-cle="r:${a}"`);
+const groupe = (titre, contenu) => contenu ? `<section class="groupe"><h3>${esc(titre)}</h3><div class="bloc">${contenu}</div></section>` : '';
+// Réglage dont les boutons sont côte à côte, sur sa ligne.
+const rang = (titre, sous, commandes) => `<div class="rang"><span class="txt">${esc(titre)}<small>${esc(sous)}</small></span>${commandes}</div>`;
+const segments = (a, titre, sous, choix, actuel) => rang(titre, sous, `<span class="segments" role="group" aria-label="${esc(titre)}">${choix.map(([v, n, vue]) => `<button data-a="${a}" data-v="${esc(v)}" data-cle="${a}:${esc(v)}" aria-pressed="${v === actuel}" ${vue ? `class="couleur" aria-label="${esc(n)}"` : ''}>${vue || esc(n)}</button>`).join('')}</span>`);
+// Couper, moins, jauge, plus : la même commande pour le volume et la lumière de la manette.
+const reglette = (a, icone, nom) => `<span class="reglette" data-reglette="${a}" role="group" aria-label="${nom}"><button data-a="${a}" data-v="zero" data-cle="${a}:zero" aria-label="Couper ou remettre">${icone}</button><button data-a="${a}" data-v="moins" data-cle="${a}:moins" aria-label="Moins">${ICONES.moins}</button><span class="jauge"><i></i></span><button data-a="${a}" data-v="plus" data-cle="${a}:plus" aria-label="Plus" data-depart>${ICONES.plus}</button><b role="status"></b></span>`;
+function montrerReglette(a, niveau, texte, coupe) {
+  for (const e of document.querySelectorAll(`[data-reglette=${a}]`)) {
+    e.classList.toggle('coupe', !!coupe); e.classList.toggle('aveugle', niveau === null);
+    e.querySelector('i').style.transform = `scaleX(${(niveau || 0) / 100})`;
+    e.querySelector('b').textContent = texte;
+  }
+}
+const ligneMoteur = x => ligne('moteur', x.nom, x.pret ? x.pret.nom + (versionsMoteurs[x.pret.id]?.nouvelle ? `, version ${versionsMoteurs[x.pret.id].nouvelle} disponible` : '') : x.conseil?.absent ? `${x.conseil.nom} n'existe pas sur Mac` : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? versionsMoteurs[x.pret.id]?.nouvelle ? 'À mettre à jour' : 'Prêt' : x.conseil?.absent ? 'Indisponible' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`);
 const RUBRIQUES = {
-  profils: ['Profils', ICONES.personne, () => option('gererProfil', 'Mon profil', 'Nom, image et couleur', profil()?.nom) + option('activite', 'Mes parties', 'Temps de jeu et dernières parties') + option('profils', 'Changer de profil', '', `${D.liste.length} sur ${PROFILS_MAX}`)],
-  jeux: ['Jeux', ICONES.jeux, () => option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', '', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam') + option('ouvrirJeux', 'Ouvrir le dossier des jeux', etat.dossierJeux)
-    + (etat.sources.length ? '<h3>Emplacements ajoutés</h3>' + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join('') : '')],
-  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + option('theme', 'Couleur du thème', 'Menus, boutons et sélection', THEMES[profil()?.theme]?.[0] || 'Automatique') + interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
-  son: ['Son', ICONES.son, () => option('son', `Volume du ${PC}`, 'Monter, baisser ou couper le son') + interrupteur('sons', 'Sons des menus', 'Déplacements, validation et retour', profil()?.sons !== false) + option('musique', "Musique d'accueil", "S'arrête en jeu, sur le web et derrière une autre fenêtre", MUSIQUES.find(([v]) => v === niveauMusique())?.[1])],
-  manette: ['Manette', ICONES.manette, () => option('luminosite', 'Luminosité de la manette', 'Barre lumineuse des manettes PlayStation', nomLumiere()) + option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : '') + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)],
-  emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom + (versionsMoteurs[x.pret.id]?.nouvelle ? `, version ${versionsMoteurs[x.pret.id].nouvelle} disponible` : '') : x.conseil?.absent ? `${x.conseil.nom} n'existe pas sur Mac` : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? versionsMoteurs[x.pret.id]?.nouvelle ? 'À mettre à jour' : 'Prêt' : x.conseil?.absent ? 'Indisponible' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
-  captures: ['Captures et navigateur', ICONES.photo, () => option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + (etat.capturesPermises === false ? option('permission', "Autoriser les captures", "macOS demande ton accord pour photographier l'écran") : '') + option('effacer', 'Effacer les données du navigateur', 'Cookies, connexions et cache')],
-  maj: ['Mises à jour', ICONES.maj, () => option('maj', nouvelle?.nouvelle ? `Installer la version ${nouvelle.version}` : 'Chercher une mise à jour', nouvelle?.nouvelle ? 'Borne redémarre toute seule' : 'Borne regarde aussi à chaque ouverture', `Version ${etat.version || ''}`)
-    + (nouvelle?.nouvelle && nouvelle.notes.length ? `<h3>Nouveautés</h3>${nouvelle.notes.map(n => `<p>${esc(n)}</p>`).join('')}` : '')],
-  marche: ['Démarrage et arrêt', ICONES.marche, () => (typeof etat.demarrage === 'boolean' ? interrupteur('demarrage', borne.mac ? "Ouvrir Borne à l'ouverture de session" : 'Ouvrir Borne avec Windows', `Le ${PC} démarre comme une console`, etat.demarrage) : '') + option('quitter', 'Quitter ou éteindre', `Quitter Borne ou éteindre le ${PC}`)],
+  profils: ['Profils', ICONES.personne, () => `${carteProfil(profil())}<div class="boutons"><button class="btn fort" data-a="gererProfil" data-cle="r:gererProfil">${ICONES.personne}Voir le profil</button><button class="btn" data-a="modifierProfil" data-cle="r:modifierProfil">${ICONES.crayon}Modifier</button><button class="btn" data-a="activite" data-cle="r:activite">${ICONES.horloge}Mes parties</button></div>`
+    + `<section class="groupe"><h3>Tous les profils</h3><div class="rangee-profils">${D.liste.map(p => `<button data-a="prendreProfil" data-id="${esc(p.id)}" data-cle="p:${esc(p.id)}" aria-pressed="${p.id === D.actif}">${portrait(p)}<span>${esc(p.nom)}</span></button>`).join('')}${D.liste.length < PROFILS_MAX ? `<button data-a="creerProfil" data-cle="p:+"><span class="avatar ajout">${ICONES.plus}</span><span>Ajouter</span></button>` : ''}</div></section>`
+    + groupe('Ouverture', segments('ouverture', "À l'ouverture de Borne", 'Quand il y a plusieurs profils', [['qui', 'Demander qui joue'], ['moi', 'Dernier profil']], D.ouverture || 'qui'))],
+  jeux: ['Bibliothèque', ICONES.jeux, () => groupe('Tes jeux', option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', 'Retrouver les jeux ajoutés ou retirés', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam'))
+    + groupe('Emplacements', option('ouvrirJeux', 'Dossier des jeux', etat.dossierJeux, 'Ouvrir') + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join(''))],
+  emulateurs: ['Émulateurs', ICONES.puce, () => groupe('Prêts à jouer', etat.systemes.filter(x => x.pret).map(ligneMoteur).join('')) + groupe('Autres consoles', etat.systemes.filter(x => !x.pret).map(ligneMoteur).join(''))],
+  ecran: ['Écran et affichage', ICONES.ecran, () => groupe('Apparence', segments('theme', 'Couleur du thème', THEMES[profil()?.theme]?.[0] || 'Automatique', [['', 'Automatique', '<i class="rond auto"></i>'], ...Object.entries(THEMES).map(([k, [n, t]]) => [k, n, `<i class="rond" style="background:${k === 'noir' ? '#14161b' : `hsl(${t} 80% 62%)`}"></i>`])], profil()?.theme || '') + option('fond', "Fond d'écran", 'En dehors des jeux : animé, image ou vidéo', nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()))
+    + groupe('Image des jeux', interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils))
+    + groupe('Fenêtre', interrupteur('pleinEcran', 'Plein écran', 'Touche F11 au clavier', etat.pleinEcran))],
+  son: ['Son', ICONES.son, () => groupe(`Volume du ${PC}`, rang('Volume général', 'Jeux, menus et autres programmes', reglette('volume', ICONES.son, 'Volume')))
+    + groupe('Borne', interrupteur('sons', 'Sons des menus', 'Déplacements, validation et notifications', profil()?.sons !== false) + segments('musique', "Musique d'accueil", "S'arrête en jeu et sur le web", MUSIQUES.map(([v, n]) => [String(v), n]), String(niveauMusique())))],
+  manette: ['Manette', ICONES.manette, () => groupe('Lumière et vibrations', rang('Luminosité', 'Barre lumineuse des manettes PlayStation', reglette('luminosite', ICONES.lumiere, 'Luminosité')) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)) + '<p id="l-note"></p>'
+    + groupe('Vérification', option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : ''))],
+  captures: ['Captures et navigateur', ICONES.photo, () => groupe('Captures', option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + (etat.capturesPermises === false ? option('permission', 'Autoriser les captures', "macOS demande ton accord pour photographier l'écran") : ''))
+    + groupe('Navigateur', option('effacer', 'Effacer les données', 'Cookies, connexions et cache'))],
+  systeme: ['Système', ICONES.reglages, () => groupe('Mise à jour', option('maj', nouvelle?.nouvelle ? `Installer la version ${nouvelle.version}` : 'Chercher une mise à jour', nouvelle?.nouvelle ? 'Borne redémarre toute seule' : 'Borne regarde aussi à chaque ouverture', `Version ${etat.version || ''}`) + (nouvelle?.nouvelle && nouvelle.notes.length ? nouvelle.notes.map(n => `<p>${esc(n)}</p>`).join('') : ''))
+    + groupe('Démarrage et arrêt', (typeof etat.demarrage === 'boolean' ? interrupteur('demarrage', borne.mac ? "Ouvrir Borne à l'ouverture de session" : 'Ouvrir Borne avec Windows', `Le ${PC} démarre comme une console`, etat.demarrage) : '') + option('quitter', 'Quitter ou éteindre', `Quitter Borne ou éteindre le ${PC}`))],
 };
+const GROUPES = { profils: 'Toi', jeux: 'Jeux', ecran: 'Console', captures: 'Contenu et système' };
 function reglages() {
   decor(null);
-  vue.innerHTML = `<div class="tete"><h1>Réglages</h1></div><div class="reglages"><nav class="rubriques" aria-label="Catégories">${Object.entries(RUBRIQUES).map(([k, [nom, icone]]) => `<button data-a="rubrique" data-r="${k}" data-cle="c:${k}" ${k === rubrique ? 'aria-current="true" data-depart' : ''}>${icone}<span>${nom}</span></button>`).join('')}</nav><section class="choix"></section></div>`;
+  vue.innerHTML = `<div class="tete"><h1>Réglages</h1></div><div class="reglages"><nav class="rubriques" aria-label="Catégories">${Object.entries(RUBRIQUES).map(([k, [nom, icone]]) => `${GROUPES[k] ? `<h3>${GROUPES[k]}</h3>` : ''}<button data-a="rubrique" data-r="${k}" data-cle="c:${k}" ${k === rubrique ? 'aria-current="true" data-depart' : ''}>${icone}<span>${nom}</span></button>`).join('')}</nav><section class="choix"></section></div>`;
   remplirRubrique();
 }
 function remplirRubrique() {
   const [nom, , contenu] = RUBRIQUES[rubrique];
-  vue.querySelector('.choix').innerHTML = `<h2>${nom}</h2><div class="liste">${contenu()}</div>`;
+  vue.querySelector('.choix').innerHTML = `<h2>${nom}</h2>${contenu()}`;
+  if (rubrique === 'son') reglerVolume(); else if (rubrique === 'manette') montrerLumiere();
 }
 function montrerRubrique(b) {
   if (b.dataset.r === rubrique) return;
@@ -348,17 +370,28 @@ function saisir(titre, valeur) {
 
 /* ---------- Profils et dossiers ---------- */
 const nouvelId = () => Math.random().toString(36).slice(2, 10);
+const teinteDe = p => p?.teinte ?? TEINTES[(p?.avatar ?? 4) % 8];
+const tempsTotal = p => Object.values(p.joues).reduce((s, j) => s + (j.secondes || 0), 0);
+const dernierJeu = p => Object.entries(p.joues).filter(([id, j]) => j.dernier && jeu(id)).sort((a, b) => b[1].dernier - a[1].dernier)[0]?.[0];
+const derniereFois = p => { const t = Math.max(0, ...Object.values(p.joues).map(j => j.dernier || 0)); return t ? quand(t) : 'Nouveau profil'; };
 function quiJoue(bloque) {
-  const e = ouvrir(`<div class="qui"><h1>Qui joue ?</h1><div>${D.liste.map(p => `<button data-p="${esc(p.id)}" ${p.id === D.actif ? 'data-depart' : ''}>${portrait(p)}${esc(p.nom)}</button>`).join('')}${D.liste.length < PROFILS_MAX ? `<button data-p="+"><span class="avatar" style="display:grid;place-items:center;background:#ffffff22"><span style="width:40%">${ICONES.plus}</span></span>Ajouter</button>` : ''}</div>${bloque ? '' : '<button class="btn" data-p="gerer">Gérer mon profil</button>'}</div>`, { classe: 'plein', bloque });
+  const e = ouvrir(`<div class="qui"><h1>Qui joue ?</h1><div>${D.liste.map(p => `<button data-p="${esc(p.id)}" style="--h:${teinteDe(p)}" ${p.id === D.actif ? 'data-depart' : ''}>${portrait(p)}<b>${esc(p.nom)}</b><small>${derniereFois(p)}</small></button>`).join('')}${D.liste.length < PROFILS_MAX ? `<button data-p="+"><span class="avatar ajout">${ICONES.plus}</span><b>Ajouter</b><small>${D.liste.length} sur ${PROFILS_MAX}</small></button>` : ''}</div>${bloque ? '' : `<button class="btn" data-p="gerer">${ICONES.personne}Voir mon profil</button>`}</div>`, { classe: 'plein accueil-profils', bloque });
+  const teindre = () => e.style.setProperty('--h', document.activeElement?.style.getPropertyValue('--h') || 222);
+  e.addEventListener('focusin', teindre); teindre();
   e.addEventListener('click', async ev => {
     const id = ev.target.closest('[data-p]')?.dataset.p;
     if (!id) return;
     if (id === '+') return creerProfil();
     fermer(true);
-    if (id === 'gerer') return gererProfil();
-    D.actif = id; choisi = null; sauver().then(chargerReprises); eclairer(); aller('accueil');
+    if (id === 'gerer') return pageProfil();
+    prendreProfil(id);
   });
 }
+function prendreProfil(id) {
+  D.actif = id; choisi = null; reprises = {}; sauver().then(chargerReprises); eclairer(); aller('accueil');
+  avis(`Bonjour ${profil().nom}`, '', portrait(profil()));
+}
+const carteProfil = p => `<div class="carte-profil" style="--h:${teinteDe(p)}">${portrait(p)}<div><b>${esc(p.nom)}</b><small>${p.id === principal() ? 'Profil principal' : 'Profil'}, ${tempsTotal(p) ? `${duree(tempsTotal(p))} de jeu` : 'aucune partie'}</small></div></div>`;
 const PROFILS_MAX = 5;
 const principal = () => etat.principal ??= D.liste[0]?.id;
 async function creerProfil() {
@@ -377,16 +410,15 @@ function editerProfil(p, nouveau) {
     let valide = false;
     const b = { nom: p.nom, avatar: p.avatar, teinte: p.teinte ?? TEINTES[p.avatar % 8], photo: p.photo };
     const premier = nouveau && !D.liste.length;
-    const e = ouvrir(`<div class="panneau boite editeur"><h1>${nouveau ? 'Nouveau profil' : 'Modifier le profil'}</h1>
-    <div class="apercu"><span id="e-portrait"></span><b id="e-nom"></b></div>
-    <div class="boutons"><button class="btn" data-e="nom" data-depart>Changer le nom</button><button class="btn" data-e="photo">Image personnalisée</button></div>
+    const e = ouvrir(`<div class="panneau boite editeur"><div class="apercu"><span id="e-portrait"></span><b id="e-nom"></b></div><div><h1>${nouveau ? 'Nouveau profil' : 'Modifier le profil'}</h1>
+    <div class="boutons"><button class="btn" data-e="nom" data-depart>${ICONES.crayon}Nom</button><button class="btn" data-e="photo">${ICONES.photo}Photo</button></div>
     <h2>Symbole</h2><div class="avatars" id="e-symboles"></div><h2>Couleur</h2><div class="avatars couleurs" id="e-couleurs"></div>
-    <div class="boutons"><button class="btn fort" data-e="ok">${nouveau ? 'Créer le profil' : 'Enregistrer'}</button>${premier ? '' : '<button class="btn" data-e="non">Annuler</button>'}</div></div>`, { bloque: premier, fin: () => ok(valide) });
+    <div class="boutons"><button class="btn fort" data-e="ok">${nouveau ? 'Créer le profil' : 'Enregistrer'}</button>${premier ? '' : '<button class="btn" data-e="non">Annuler</button>'}</div></div></div>`, { bloque: premier, fin: () => ok(valide) });
     const montrer = () => {
       const actif = document.activeElement?.dataset;
       e.querySelector('#e-portrait').innerHTML = portrait(b);
-      e.querySelector('#e-nom').textContent = b.nom;
-      e.querySelector('#e-symboles').innerHTML = [...Array(8).keys()].map(i => `<button data-n="${i}" aria-label="Symbole ${i + 1}" aria-pressed="${!b.photo && i === b.avatar}">${avatar(i, b.teinte)}</button>`).join('');
+      e.querySelector('#e-nom').textContent = b.nom; e.querySelector('.apercu').style.setProperty('--h', b.teinte);
+      e.querySelector('#e-symboles').innerHTML = [...Array(16).keys()].map(i => `<button data-n="${i}" aria-label="Symbole ${i + 1}" aria-pressed="${!b.photo && i === b.avatar}">${avatar(i, b.teinte)}</button>`).join('');
       e.querySelector('#e-couleurs').innerHTML = TEINTES.map((t, i) => `<button data-c="${t}" aria-label="Couleur ${i + 1}" aria-pressed="${!b.photo && t === b.teinte}" style="background:hsl(${t} 62% 46%)"></button>`).join('');
       if (actif?.n) e.querySelector(`[data-n="${actif.n}"]`).focus(); else if (actif?.c) e.querySelector(`[data-c="${actif.c}"]`).focus();
     };
@@ -471,13 +503,42 @@ function recadrer(donnees) {
     image.src = donnees;
   });
 }
-function gererProfil() {
-  const p = profil(), total = Object.values(p.joues).reduce((s, j) => s + (j.secondes || 0), 0);
-  menu(p.nom, total ? `${duree(total)} de jeu au total` : 'Aucune partie pour le moment', [
-    ['Modifier le profil', async () => { if (await editerProfil(p)) { sauver(); dessiner(true); if (ecranPS) montrerPS(); else if (enJeu && enPause && pile.includes(ecranJeu)) montrerPause(); } }, 'Nom, image et couleur', '', `<span class="mini rond">${portrait(p)}</span>`],
-    ['Changer de profil', () => quiJoue(), `${D.liste.length} sur ${PROFILS_MAX}`],
-    ['Supprimer ce profil', () => D.liste.length > 1 && p.id === principal() ? message('Profil principal', "Il garde les sauvegardes d'origine des émulateurs. Tu peux changer son nom et son image, mais pas le supprimer.") : D.liste.length < 2 ? message('Dernier profil', 'Crée un autre profil avant de supprimer celui-ci.') : message(`Supprimer ${p.nom} ?`, 'Ses favoris, ses dossiers et son temps de jeu seront effacés. Ses sauvegardes et ses captures restent sur le disque, mais aucun profil ne pourra plus les ouvrir.', [['Annuler', () => {}], ['Supprimer', () => { D.liste = D.liste.filter(x => x !== p); D.actif = D.liste[0].id; sauver(); aller('accueil'); quiJoue(true); }]])],
-  ]);
+async function modifierProfil() {
+  if (!await editerProfil(profil())) return;
+  sauver(); dessiner(true);
+  document.querySelectorAll('.dock [data-p=profil] .avatar').forEach(a => { a.outerHTML = portrait(profil()); });
+}
+// Page d'un profil : qui, combien de temps, à quoi, et de quoi le changer.
+function pageProfil() {
+  const contenu = () => {
+    const p = profil(), semaine = (p.sessions || []).filter(x => x.t > Date.now() - 7 * 864e5).reduce((a, x) => a + x.s, 0), dernier = jeu(dernierJeu(p));
+    const recents = Object.entries(p.joues).filter(([id, j]) => j.dernier && jeu(id)).sort((a, b) => b[1].dernier - a[1].dernier).slice(0, 7).map(([id]) => jeu(id)), favoris = jouables(p.favoris).slice(0, 7);
+    const faits = [['Temps de jeu', tempsTotal(p) ? duree(tempsTotal(p)) : 'Aucun'], ['Ces 7 derniers jours', semaine ? duree(semaine) : 'Aucun'], ['Jeux joués', Object.values(p.joues).filter(j => j.dernier).length], ['Favoris', p.favoris.length]];
+    const rangee = (titre, l, sous) => l.length ? `<section><h2>${titre}</h2><div class="rangee-jeux">${l.map(j => `<button class="jeu" data-j="${esc(j.id)}" data-cle="${titre}:${esc(j.id)}"><span class="art">${art(j)}</span><span>${esc(j.titre)}</span><small>${sous(j)}</small></button>`).join('')}</div></section>` : '';
+    return `<div class="banniere">${dernier ? illustre(dernier) : ''}</div><div class="identite">${portrait(p)}<div><h1>${esc(p.nom)}</h1><p>${p.id === principal() ? 'Profil principal' : `Profil ${D.liste.indexOf(p) + 1} sur ${D.liste.length}`}</p></div>
+    <div class="boutons"><button class="btn fort" data-g="modifier" data-cle="modifier" data-depart>${ICONES.crayon}Modifier</button><button class="btn" data-g="changer" data-cle="changer">${ICONES.personne}Changer de profil</button><button class="btn" data-g="parties" data-cle="parties">${ICONES.horloge}Mes parties</button><button class="btn seul" data-g="supprimer" data-cle="supprimer" aria-label="Supprimer ce profil">${ICONES.corbeille}</button></div></div>
+    <dl class="chiffres">${faits.map(([n, v]) => `<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl>${rangee('Joué récemment', recents, j => duree(p.joues[j.id].secondes))}${rangee('Favoris', favoris, j => sys(j.systeme).nom)}`;
+  };
+  const e = ouvrir(`<div class="page-profil" style="--h:${teinteDe(profil())}">${contenu()}</div>`, { classe: 'plein', page: true });
+  e.redessiner = () => {
+    const cle = document.activeElement?.dataset?.cle, page = e.firstElementChild;
+    page.style.setProperty('--h', teinteDe(profil())); page.innerHTML = contenu();
+    ([...page.querySelectorAll('[data-cle]')].find(x => x.dataset.cle === cle) || page.querySelector('[data-depart]')).focus();
+  };
+  e.addEventListener('click', ev => {
+    const j = ev.target.closest('[data-j]')?.dataset.j, a = ev.target.closest('[data-g]')?.dataset.g;
+    if (j) lancer(j);
+    if (a === 'modifier') modifierProfil();
+    if (a === 'changer') { fermer(); quiJoue(); }
+    if (a === 'parties') activite();
+    if (a === 'supprimer') supprimerProfil();
+  });
+}
+function supprimerProfil() {
+  const p = profil();
+  if (D.liste.length > 1 && p.id === principal()) return message('Profil principal', "Il garde les sauvegardes d'origine des émulateurs. Tu peux changer son nom et son image, mais pas le supprimer.");
+  if (D.liste.length < 2) return message('Dernier profil', 'Crée un autre profil avant de supprimer celui-ci.');
+  message(`Supprimer ${p.nom} ?`, 'Ses favoris, ses dossiers et son temps de jeu seront effacés. Ses sauvegardes et ses captures restent sur le disque, mais aucun profil ne pourra plus les ouvrir.', [['Annuler', () => {}], ['Supprimer', () => { D.liste = D.liste.filter(x => x !== p); D.actif = D.liste[0].id; sauver(); if (pile.at(-1)?.options.page) fermer(true); aller('accueil'); quiJoue(true); }]]);
 }
 
 // À la manette, les fichiers se choisissent dans Borne. À la souris, dans la fenêtre de Windows (undefined).
@@ -509,7 +570,7 @@ function activite() {
   const e = ouvrir(`<div class="panneau menu liste"><h1>Mes parties</h1><dl class="faits"><div><dt>Au total</dt><dd>${total ? duree(total) : 'Aucune partie'}</dd></div><div><dt>Ces 7 derniers jours</dt><dd>${semaine.length ? duree(semaine.reduce((a, x) => a + x.s, 0)) : 'Aucune partie'}</dd></div></dl>
   ${jeux.length ? '<h2>Les plus joués</h2>' : ''}${jeux.map(([id, j]) => `<button class="ligne" data-j="${esc(id)}"><span class="mini">${art(jeu(id))}</span><span class="txt">${esc(nom(id))}<small>${duree(j.secondes)}</small></span></button>`).join('')}
   ${s.length ? '<h2>Dernières parties</h2>' : ''}${s.slice(0, 10).map(x => `<button class="ligne" data-j="${esc(x.jeu)}"><span class="txt">${esc(nom(x.jeu))}<small>${moment(x.t)}</small></span><em>${x.s < 60 ? '< 1 min' : duree(x.s)}</em></button>`).join('')}</div>`);
-  e.addEventListener('click', ev => { const b = ev.target.closest('[data-j]'); if (!b || !jeu(b.dataset.j) || enJeu) return; fermer(); choisi = b.dataset.j; lancer(choisi); });
+  e.addEventListener('click', ev => { const b = ev.target.closest('[data-j]'); if (!b || !jeu(b.dataset.j)) return; if (!enJeu) choisi = b.dataset.j; lancer(b.dataset.j); });
 }
 const moment = t => `${quand(t)} à ${new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 
@@ -550,7 +611,7 @@ async function chercherMaj(demandee) {
   const r = await borne.maj().catch(e => ({ erreur: e.message }));
   if (r.demo) return demandee && siDemo(r);
   nouvelle = r;
-  if (r.nouvelle && !enJeu) avis(`Borne ${r.version} est disponible`, 'Réglages, Mises à jour', ICONES.maj);
+  if (r.nouvelle && !enJeu) avis(`Borne ${r.version} est disponible`, 'Réglages, Système', ICONES.maj);
   else if (demandee) r.erreur ? avis('Recherche de mise à jour impossible', 'Vérifie ta connexion à Internet.', ICONES.alerte) : avis('Borne est à jour', '', ICONES.maj);
   if (ecran === 'reglages' && !pile.length) dessiner(true);
 }
@@ -562,14 +623,6 @@ function installerMaj() {
     const r = await borne.installerMaj().catch(e => ({ erreur: e.message }));
     if (r.erreur) message("La mise à jour n'est pas installée", r.erreur);
   }]]);
-}
-
-/* ---------- Thème ---------- */
-function choisirTheme() {
-  const p = profil(), depart = p.theme;
-  const rond = (cls, fond) => `<span class="rond ${cls}" style="background:${fond}"></span>`;
-  menu('Couleur du thème', "Pour les menus, les boutons et la sélection. Les fonds ne changent pas.", [['', 'Automatique'], ...Object.entries(THEMES).map(([k, [n]]) => [k, n])].map(([k, n]) => [n, () => { if (k) p.theme = k; else delete p.theme; sauver(); dessiner(true); }, k ? '' : "Suit le jeu ou le fond d'écran", `<em>${(depart || '') === k ? 'Choisi' : ''}</em>`,
-    rond(k ? '' : 'auto', !k ? '' : k === 'noir' ? '#14161b' : `hsl(${THEMES[k][1]} 80% 62%)`)]));
 }
 
 /* ---------- Fond d'écran ---------- */
@@ -655,7 +708,7 @@ async function nouveauDossier(avec) {
 function ouvrirDossier(id) {
   const contenu = d => {
     const l = jouables(d.jeux), n = l.length;
-    return `<h1>${esc(d.nom)}</h1><p>${n ? `${n} jeu${n > 1 ? 'x' : ''}` : 'Ce dossier est vide.'}</p><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}${reprisePrete(j) ? '<small>En veille</small>' : ''}</span></button>`).join('')}</div><div class="boutons"><button class="btn ${n ? '' : 'fort'}" data-a="remplir" data-id="${esc(id)}" data-cle="remplir">Choisir les jeux</button><button class="btn" data-a="optionsDossier" data-id="${esc(id)}" data-cle="modifier">Modifier le dossier</button></div>`;
+    return `<div class="halo" aria-hidden="true">${l[0] ? illustre(l[0]) : ''}</div><div class="entete-fen"><span class="signe">${ICONES.dossier}</span><div><h1>${esc(d.nom)}</h1><p>${n ? `${n} jeu${n > 1 ? 'x' : ''}` : 'Ce dossier est vide.'}</p></div><button class="btn" data-a="optionsDossier" data-id="${esc(id)}" data-cle="modifier">${ICONES.points}Modifier</button></div><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}${reprisePrete(j) ? '<small>En veille</small>' : ''}</span></button>`).join('')}<button class="jeu" data-a="remplir" data-id="${esc(id)}" data-cle="remplir" ${n ? '' : 'data-depart'}><span class="art ajout">${ICONES.plus}</span><span>Ajouter ou retirer</span></button></div>`;
   };
   const trouver = () => profil()?.dossiers.find(d => d.id === id), d = trouver();
   if (!d) return;
@@ -715,7 +768,8 @@ function options(id) {
   ]);
 }
 async function lancer(id, normal = false) {
-  const sortirDuDossier = () => { while (pile.at(-1)?.options.dossier) fermer(); };
+  // Un jeu choisi dans un dossier ou une page de profil : ces fenêtres se ferment, et le menu PS dessous aussi.
+  const sortirDuDossier = () => { venuDAilleurs = false; while (pile.length && pile.at(-1) !== ecranJeu) fermer(true); };
   if (enJeu === id) { sortirDuDossier(); return reprendre(); }
   if (enJeu) {
     if (!enPause) return;
@@ -773,7 +827,7 @@ const PAUSE = {
     avis('Capture enregistrée', borne.mac ? 'Dossier personnel, Borne, Captures' : 'Documents, Borne, Captures', ICONES.photo);
   },
   accueil: () => quitterMenu(() => aller('accueil')), web: () => quitterMenu(() => aller('web')), reglages: () => quitterMenu(() => aller('reglages')),
-  profil: () => gererProfil(), fiche: () => ficheJeu(), captures: () => captures(), son: () => son(), alimentation: () => alimentation(),
+  profil: () => pageProfil(), fiche: () => ficheJeu(), captures: () => captures(), son: () => son(), alimentation: () => alimentation(),
 };
 // Laisse le jeu figé et rend la main aux autres écrans ; le bouton PS ramène le menu pause.
 function quitterMenu(suite) {
@@ -845,9 +899,24 @@ async function captures() {
     if (c) { const v = ouvrir(`<button class="visionneuse" aria-label="Fermer l'image"><img src="${esc(c.url)}" alt="${esc(c.nom)}"></button>`); v.firstElementChild.onclick = () => fermer(); }
   });
 }
+// Dernier niveau connu ; null quand le système ne le donne pas : il ne reste alors que les touches plus et moins.
+let niveauVolume = null, reglage = Promise.resolve();
+function reglerVolume(sens) {
+  const montrer = () => montrerReglette('volume', niveauVolume && niveauVolume.niveau, !niveauVolume ? '' : niveauVolume.muet ? 'Coupé' : `${niveauVolume.niveau} %`, niveauVolume?.muet);
+  montrer();
+  // L'un après l'autre : plusieurs appuis rapides s'ajoutent.
+  return reglage = reglage.then(async () => {
+    const v = niveauVolume, d = sens === 'zero' ? 'muet' : !sens ? undefined : v ? Math.max(0, Math.min(100, v.niveau + (sens === 'plus' ? 5 : -5))) : sens;
+    const r = await borne.volume(d);
+    if (sens && siDemo(r)) return;
+    niveauVolume = typeof r?.niveau === 'number' ? r : null;
+    montrer();
+  }).catch(() => {});
+}
 function son() {
-  const e = ouvrir(`<div class="panneau boite"><h1>Volume du ${PC}</h1><div class="boutons"><button class="btn" data-v="moins">Moins fort</button><button class="btn fort" data-v="plus">Plus fort</button><button class="btn" data-v="muet">Couper ou remettre</button><button class="btn" data-v="">Fermer</button></div></div>`);
-  e.addEventListener('click', async ev => { const b = ev.target.closest('[data-v]'); if (!b) return; if (!b.dataset.v) return fermer(); siDemo(await borne.volume(b.dataset.v)); });
+  const e = ouvrir(`<div class="panneau boite son"><h1>Volume du ${PC}</h1>${reglette('volume', ICONES.son, 'Volume')}<div class="boutons"><button class="btn" data-f>Terminé</button></div></div>`);
+  e.querySelector('[data-f]').onclick = () => fermer();
+  reglerVolume();
 }
 /* ---------- Lumière de la manette ---------- */
 const nomLumiere = () => { const l = profil()?.luminosite; return l === undefined ? 'Par défaut' : l ? `${l} %` : 'Éteinte'; };
@@ -944,20 +1013,17 @@ async function chercherVersions() {
   if (ecran === 'reglages' && !pile.length) dessiner(true);
 }
 
-async function luminosite() {
-  const e = ouvrir(`<div class="panneau boite"><h1>Luminosité de la manette</h1><div class="jauge"><i></i></div><p id="l-valeur" role="status"></p><div class="boutons"><button class="btn" data-l="-10">Moins fort</button><button class="btn fort" data-l="10" data-depart>Plus fort</button><button class="btn" data-l="0">Éteindre</button><button class="btn" data-l="">Fermer</button></div><p id="l-note"></p></div>`, { fin: () => dessiner(true) });
-  const montrer = () => { const l = profil().luminosite; e.querySelector('.jauge i').style.transform = `scaleX(${(l ?? 0) / 100})`; e.querySelector('#l-valeur').textContent = nomLumiere(); };
-  montrer();
-  e.addEventListener('click', ev => {
-    const b = ev.target.closest('[data-l]'); if (!b) return;
-    if (!b.dataset.l) return fermer();
-    const p = profil(), pas = +b.dataset.l;
-    p.luminosite = !pas ? 0 : p.luminosite === undefined ? 50 : Math.max(0, Math.min(100, p.luminosite + pas));
-    montrer(); sauver(); eclairer();
-  });
-  const l = await navigator.hid?.getDevices().catch(() => []) || [];
+function luminosite(sens) {
+  const p = profil(), l = p.luminosite;
+  p.luminosite = sens === 'zero' ? (l === 0 ? 50 : 0) : l === undefined ? 50 : Math.max(0, Math.min(100, l + (sens === 'plus' ? 10 : -10)));
+  sauver(); eclairer(); montrerLumiere();
+}
+async function montrerLumiere() {
+  const n = profil()?.luminosite;
+  montrerReglette('luminosite', n ?? 0, nomLumiere(), n === 0);
+  const l = await navigator.hid?.getDevices().catch(() => []) || [], note = $('#l-note');
   const reglable = l.some(d => Lumiere.rapport(d, [0, 0, 0]));
-  e.querySelector('#l-note').textContent = [
+  if (note) note.textContent = [
     borne.demo ? "Aperçu : la lumière ne change que dans l'application." : reglable ? '' : l.some(Lumiere.estDualSense) ? 'DualSense en Bluetooth : la lumière change seulement dans les jeux PS3. Branche-la en USB pour la régler ici.' : 'Aucune manette PlayStation réglable détectée.',
     enJeu && jeu(enJeu)?.systeme === 'ps3' ? 'Pour ce jeu PS3, le réglage sera complet au prochain lancement.' : '',
   ].filter(Boolean).join(' ');
@@ -1002,7 +1068,7 @@ function montrerPS() {
   animer(ecranPS, 'arrive');
   // Partir vers un écran de Borne : on y reste, sans revenir à l'autre fenêtre.
   const partir = suite => { venuDAilleurs = false; fermer(); suite(); };
-  const menuP = { retour: () => fermer(), profil: () => gererProfil(), captures: () => captures(), son: () => son(), alimentation: () => alimentation() };
+  const menuP = { retour: () => fermer(), profil: () => pageProfil(), captures: () => captures(), son: () => son(), alimentation: () => alimentation() };
   ecranPS.onclick = e => {
     const b = e.target.closest('[data-p]'); if (!b) return;
     const a = b.dataset.p;
@@ -1096,13 +1162,16 @@ const ACTIONS = {
   analyser: async () => majEtat(await borne.analyser(), 'Bibliothèque à jour'),
   retirer: async b => majEtat(await borne.retirerSource(b.dataset.id), 'Emplacement retiré, les fichiers sont intacts'),
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
-  luminosite: () => luminosite(), testerManette: () => testerManette(), son: () => son(), gererProfil: () => gererProfil(), activite: () => activite(),
+  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },
   sons: () => { const p = profil(); p.sons = p.sons === false; sauver(); dessiner(true); },
-  musique: () => menu("Musique d'accueil", '', MUSIQUES.map(([v, n]) => [n, () => { profil().musique = v; sauver(); dessiner(true); }, '', `<em>${v === niveauMusique() ? 'Choisi' : ''}</em>`])),
-  theme: () => choisirTheme(), maj: () => chercherMaj(true),
+  musique: b => { profil().musique = +b.dataset.v; sauver(); rythme(); dessiner(true); },
+  ouverture: b => { D.ouverture = b.dataset.v; sauver(); dessiner(true); },
+  volume: b => reglerVolume(b.dataset.v),
+  modifierProfil: () => modifierProfil(), creerProfil: () => creerProfil(), prendreProfil: b => (b.dataset.id === D.actif ? pageProfil() : prendreProfil(b.dataset.id)),
+  theme: b => { const p = profil(); if (b.dataset.v) p.theme = b.dataset.v; else delete p.theme; sauver(); dessiner(true); }, maj: () => chercherMaj(true),
   vibrations: () => { const p = profil(); p.vibrations = p.vibrations === false; sauver(); dessiner(true); },
   fond: () => choisirFond(),
   jaquettes: () => { avis('Recherche des images', '', ICONES.photo); chercherJaquettes(true); },
@@ -1158,6 +1227,10 @@ function viser(dx, dy) {
   // Réglages : haut et bas restent dans leur colonne, gauche et droite passent de l'une à l'autre.
   if (racine === document && ecran === 'reglages') {
     const colonne = actif.closest('.rubriques,.choix');
+    // Boutons côte à côte : gauche et droite passent d'abord de l'un à l'autre.
+    const voisins = dx && colonne?.matches('.choix') && actif.closest('.rang,.boutons,.rangee-profils');
+    const suite = voisins ? [...voisins.querySelectorAll('button')] : [], voisin = suite[suite.indexOf(actif) + dx];
+    if (voisin) return voisin.focus();
     if (dy > 0 && !colonne || dx < 0 && colonne?.matches('.choix')) return vue.querySelector('.rubriques [aria-current]')?.focus();
     if (dx > 0 && colonne?.matches('.rubriques')) return vue.querySelector('.choix button')?.focus();
     if (colonne) cibles = cibles.filter(e => colonne.contains(e) || dy < 0 && e.closest('header'));
@@ -1251,5 +1324,5 @@ const horloge = () => { const h = new Date().toLocaleTimeString('fr-FR', { hour:
 horloge(); setInterval(horloge, 5000);
 aller('accueil');
 eclairer(); chercherJaquettes(); chercherMaj().then(() => setTimeout(chercherVersions, 6000)); setTimeout(suivreBatterie, 2000); setInterval(suivreBatterie, 60000);
-if (!D.liste.length) creerProfil(); else if (D.liste.length > 1 && !borne.demo) quiJoue(true);
+if (!D.liste.length) creerProfil(); else if (D.liste.length > 1 && !borne.demo && D.ouverture !== 'moi') quiJoue(true);
 })();

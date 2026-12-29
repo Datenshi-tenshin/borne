@@ -19,6 +19,7 @@ const maj = require('./maj');
 const R = require('./reprise');
 const vita = require('./vita');
 const versions = require('./versions');
+const { volume } = require('./volume');
 const os = require('node:os');
 
 const MAC = process.platform === 'darwin';
@@ -681,7 +682,7 @@ function poignees() {
     if (typeof v === 'boolean') app.setLoginItemSettings({ openAtLogin: v, path: process.execPath });
     return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
   });
-  sur('volume', sens => F.volume(sens));
+  sur('volume', async v => await volume(v) || (['plus', 'moins', 'muet'].includes(v) ? F.volume(v) : null));
   sur('captures', captures);
   sur('enregistrerCapture', enregistrerCapture);
   sur('ouvrirCaptures', () => { const d = capturesDe(profil); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });

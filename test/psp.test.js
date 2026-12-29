@@ -71,3 +71,13 @@ test("conseils : seulement s'ils sont activés, et jamais à la place d'un choix
   mettre(path.join(d, 'config', 'config.yml'), 'Video:\n  Resolution Scale: 100\n  Anisotropic Filter Override: 0\n');
   assert.equal(voir(I.appliquer({ id: 'rpcs3', exe: path.join(d, 'x') }, {}, J.pour('rpcs3', {}, true), d, d)[1]), 'Video:\n  Resolution Scale: 200\n  Anisotropic Filter Override: 16\n');
 });
+test('volume : borné, lu après chaque réglage, et table COM bien lue', async () => {
+  const { volume, guid } = require('../src/volume');
+  assert.equal(guid('5CDF2C82-841E-4546-9722-0CF74078229A').toString('hex'), '822cdf5c1e84464597220cf74078229a');
+  if (process.platform !== 'linux') return;
+  assert.equal(await volume(), null);
+  process.env.BORNE_VOLUME = '1';
+  assert.deepEqual(await volume(140), { niveau: 100, muet: false }); assert.deepEqual(await volume('muet'), { niveau: 100, muet: true });
+  assert.deepEqual(await volume(-5), { niveau: 0, muet: true }); assert.deepEqual(await volume('plus'), { niveau: 0, muet: true });
+  delete process.env.BORNE_VOLUME;
+});
