@@ -31,6 +31,7 @@ function ps3(exe, serie, r, sortie) {
     if (!source) continue;
     const v = {};
     if (r.resolution) v['Resolution Scale'] = r.resolution;
+    if (r.filtrage) v['Anisotropic Filter Override'] = r.filtrage;
     if (r.format) v['Aspect ratio'] = r.format;
     if (r.fluidite) v['Frame limit'] = r.fluidite;
     const f = path.join(sortie, 'rpcs3-borne.yml');
@@ -59,6 +60,7 @@ function ps2(exe, jeu, r, sortie, documents) {
   if (l.length && !serie && !Object.keys(r).length) return [];
   const v = {};
   if (r.resolution) v.upscale_multiplier = r.resolution;
+  if (r.filtrage) v.MaxAnisotropy = r.filtrage;
   if (r.format) v.AspectRatio = r.format;
   if (r.fluidite) v.VsyncEnable = r.fluidite;
   const f = path.join(sortie, 'pcsx2-borne.ini');

@@ -6,9 +6,11 @@ const ReglagesJeu = (() => {
       resolution: ['Résolution', [['100', "D'origine (720p)"], ['150', '1080p'], ['200', '1440p'], ['300', '4K']]],
       format: ["Format d'image", [['16:9', '16:9'], ['4:3', '4:3']]],
       fluidite: ['Limite d\'images par seconde', [['Auto', 'Automatique'], ['30', '30'], ['60', '60']]],
+      filtrage: ['Netteté des textures', [['4', 'Bonne'], ['16', 'Maximale']]],
     },
     pcsx2: {
       resolution: ['Résolution', [x(1, 'PS2'), x(2), x(3), x(4), x(6)]],
+      filtrage: ['Netteté des textures', [['0', 'Normale'], ['4', 'Bonne'], ['16', 'Maximale']]],
       format: ["Format d'image", [['Auto 4:3/3:2', 'Automatique'], ['4:3', '4:3'], ['16:9', '16:9'], ['Stretch', "Étiré à l'écran"]]],
       fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
     },
@@ -27,6 +29,9 @@ const ReglagesJeu = (() => {
   };
   // Ne garde que des valeurs connues : elles finissent dans les fichiers des émulateurs.
   const valides = (moteur, r) => Object.fromEntries(Object.entries(CHOIX[moteur] || {}).filter(([k, [, l]]) => l.some(([v]) => v === r?.[k])).map(([k]) => [k, r[k]]));
-  return { CHOIX, valides };
+  // Image plus fine sans perte de vitesse, mesurée avec une bonne carte graphique. Un choix fait pour un jeu passe avant.
+  const CONSEILS = { rpcs3: { resolution: '200', filtrage: '16' }, pcsx2: { resolution: '4', filtrage: '16' } };
+  const pour = (moteur, r, conseils) => ({ ...(conseils ? CONSEILS[moteur] : null), ...r });
+  return { CHOIX, CONSEILS, valides, pour };
 })();
 if (typeof module !== 'undefined') module.exports = ReglagesJeu;
