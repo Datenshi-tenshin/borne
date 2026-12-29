@@ -55,7 +55,7 @@ Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
 
 ## Mise en veille
 Bouton PS, Fermer le jeu, « Mettre en veille » : l'émulateur garde la partie telle quelle, puis « Reprendre » sur l'accueil la rouvre au même endroit. Une partie en veille par jeu et par profil, dans `Documents\Borne\Sauvegardes\reprises`.
-Fonctionne avec PCSX2, RPCS3 et Azahar. Impossible avec Eden, pas encore prévu pour les autres. Elle ne remplace pas les sauvegardes du jeu : après une mise à jour de l'émulateur, elle peut devenir illisible (« Démarrer normalement » dans les options du jeu).
+Fonctionne avec PCSX2, RPCS3 et Azahar. Impossible avec Eden, pas encore prévu pour les autres. Sur PS3, réponds d'abord aux questions affichées par la console (Oui ou Non) : elles disparaissent à la reprise et le jeu peut rester bloqué. Elle ne remplace pas les sauvegardes du jeu : après une mise à jour de l'émulateur, elle peut devenir illisible (« Démarrer normalement » dans les options du jeu).
 
 ## Ajouter une console
 `src/systemes.json` décrit les consoles, `src/applications.json` les émulateurs et leur commande de lancement.

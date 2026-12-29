@@ -760,7 +760,7 @@ function ficheJeu() {
   });
 }
 const confirmerFermeture = () => (veillable(jeu(enJeu))
-  ? message(`Fermer ${jeu(enJeu).titre} ?`, "En veille, tu reprendras exactement ici. En fermant le jeu, ce qui n'est pas sauvegardé sera perdu.", [['Annuler', () => {}], ['Mettre en veille', () => mettreEnVeille()], ['Fermer le jeu', () => borne.arreter()]])
+  ? message(`Fermer ${jeu(enJeu).titre} ?`, `En veille, tu reprendras exactement ici. En fermant le jeu, ce qui n'est pas sauvegardé sera perdu.${sys(jeu(enJeu).systeme).pret.id === 'rpcs3' ? " Si le jeu te pose une question (Oui ou Non), réponds avant de le mettre en veille." : ''}`, [['Annuler', () => {}], ['Mettre en veille', () => mettreEnVeille()], ['Fermer le jeu', () => borne.arreter()]])
   : message(`Fermer ${jeu(enJeu).titre} ?`, "Ce qui n'est pas sauvegardé dans le jeu sera perdu.", [['Annuler', () => {}], ['Fermer le jeu', () => borne.arreter()]]));
 // Émulateurs capables de garder une partie telle quelle (src/reprise.js).
 const veillable = j => ['pcsx2', 'rpcs3', 'azahar'].includes(sys(j.systeme).pret?.id);
