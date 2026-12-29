@@ -485,14 +485,14 @@ function reprendre() {
 // Ferme le jeu avant de partir, pour ne pas le laisser tourner sans Borne.
 async function quitter() {
   arreter();
-  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  for (let i = 0; enCours && i < (MAC ? 80 : 30); i++) await attendre(100);
   await rangement;
   app.quit();
 }
 async function eteindre() {
   if (process.platform !== 'win32' && !MAC) return;
   arreter();
-  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  for (let i = 0; enCours && i < (MAC ? 80 : 30); i++) await attendre(100);
   await rangement;
   if (MAC) { F.eteindreMac(); return; }
   spawn('shutdown.exe', ['/s', '/t', '0'], { detached: true, stdio: 'ignore' }).unref();
@@ -500,6 +500,9 @@ async function eteindre() {
 
 function arreter() {
   if (!enCours) return;
+  // Un émulateur Mac peut répondre à cette demande par une question, ou l'ignorer : il n'a que quelques secondes.
+  const enfant = enCours;
+  if (MAC) setTimeout(() => { if (enCours === enfant) enfant.kill('SIGKILL'); }, 6000);
   enCours.arretDemande = true;
   if (enPause) F.degeler(enCours.pid);
   // Sur un arrêt poli, PCSX2 garderait la partie comme une mise en veille.

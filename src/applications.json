@@ -4,7 +4,7 @@
  "pcsx2":{"nom":"PCSX2","exe":["pcsx2-qt*.exe"],"unix":["pcsx2-qt"],"mac":["PCSX2*.app"],"args":["-batch","-fullscreen","--","{jeu}"],"site":"https://pcsx2.net/","chemins":["%ProgramFiles%/PCSX2"]},
  "rpcs3":{"nom":"RPCS3","exe":["rpcs3.exe"],"unix":["rpcs3"],"mac":["RPCS3*.app"],"args":["--no-gui","--fullscreen","{jeu}"],"site":"https://rpcs3.net/","chemins":[]},
  "ppsspp":{"nom":"PPSSPP","exe":["PPSSPPWindows64.exe"],"unix":["PPSSPPSDL","ppsspp"],"mac":["PPSSPP*.app"],"args":["--fullscreen","{jeu}"],"site":"https://www.ppsspp.org/","chemins":["%ProgramFiles%/PPSSPP"]},
- "dolphin":{"nom":"Dolphin","exe":["Dolphin.exe"],"unix":["dolphin-emu"],"mac":["Dolphin*.app"],"args":["-b","-e","{jeu}"],"site":"https://dolphin-emu.org/","chemins":["%ProgramFiles%/Dolphin","%ProgramFiles%/Dolphin-x64"]},
+ "dolphin":{"nom":"Dolphin","exe":["Dolphin.exe"],"unix":["dolphin-emu"],"mac":["Dolphin*.app"],"args":["-b","-e","{jeu}"],"argsMac":["-C","Dolphin.Interface.ConfirmStop=False","-C","Dolphin.Display.Fullscreen=True"],"site":"https://dolphin-emu.org/","chemins":["%ProgramFiles%/Dolphin","%ProgramFiles%/Dolphin-x64"]},
  "cemu":{"nom":"Cemu","exe":["Cemu.exe"],"unix":["cemu","Cemu"],"mac":["Cemu*.app"],"args":["-f","-g","{jeu}"],"site":"https://cemu.info/","chemins":[]},
  "azahar":{"nom":"Azahar","exe":["azahar.exe"],"unix":["azahar"],"mac":["Azahar*.app"],"args":["-f","{jeu}"],"site":"https://azahar-emu.org/","chemins":["%ProgramFiles%/Azahar"]},
  "eden":{"nom":"Eden","exe":["eden.exe"],"unix":["eden"],"mac":["Eden*.app"],"args":["-f","-g","{jeu}"],"site":"https://eden-emu.dev/","chemins":["%LOCALAPPDATA%/Programs/Eden"]},

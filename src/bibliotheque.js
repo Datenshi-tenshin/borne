@@ -199,7 +199,7 @@ function commande(moteur, jeu, configRetroarch) {
   if (moteur.type === 'core') {
     return [moteur.exe, ['-L', moteur.coeur, '--appendconfig', configRetroarch, '--fullscreen', '--verbose', jeu]];
   }
-  return [moteur.exe, APPS[moteur.id].args.map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
+  return [moteur.exe, [...(MAC && APPS[moteur.id].argsMac || []), ...APPS[moteur.id].args].map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
 }
 
 module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe };

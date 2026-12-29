@@ -88,3 +88,7 @@ test('Mac : une application se choisit comme un fichier, et compte comme un jeu 
   assert.deepEqual(B.scanner([{ chemin: path.join(maison, 'jeux') }]).map(j => [j.titre, j.systeme]), [['Mon Jeu', 'pc']]);
   assert.equal(B.scanner([{ chemin: path.join(d, 'Mon Jeu.app'), systeme: 'pc' }]).length, 1);
 });
+test('Mac : Dolphin se ferme sans poser de question', () => {
+  assert.deepEqual(B.commande({ type: 'app', id: 'dolphin', exe: '/x/Dolphin' }, 'jeu.wbfs')[1].slice(-3), ['-b', '-e', 'jeu.wbfs']);
+  assert.ok(B.commande({ type: 'app', id: 'dolphin', exe: '/x/Dolphin' }, 'jeu.wbfs')[1].includes('Dolphin.Interface.ConfirmStop=False'));
+});
