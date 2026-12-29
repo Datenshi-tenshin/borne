@@ -62,7 +62,7 @@ Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, PPSSPP
 
 ## Sauvegardes et image par jeu
 Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, PSP, 3DS, Switch, PS Vita et RetroArch.
-Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, PPSSPP, Azahar et RetroArch, propres au profil.
+Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, PPSSPP, Azahar et RetroArch, propres au profil. « Réglages d'image conseillés » (Réglages, Écran et affichage) affine tous les jeux PS2 (4 fois) et PS3 (1440p), sauf ceux que tu as réglés toi-même.
 Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaquette de libretro-thumbnails. « Changer le fond » dans les options du jeu.
 Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
 PS Vita : Vita3K, avec le logiciel système de la console. Un jeu s'installe dans Vita3K (un .pkg demande la licence de ta propre console), puis il apparaît dans Borne.

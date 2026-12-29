@@ -199,7 +199,7 @@ const RUBRIQUES = {
   profils: ['Profils', ICONES.personne, () => option('gererProfil', 'Mon profil', 'Nom, image et couleur', profil()?.nom) + option('activite', 'Mes parties', 'Temps de jeu et dernières parties') + option('profils', 'Changer de profil', '', `${D.liste.length} sur ${PROFILS_MAX}`)],
   jeux: ['Jeux', ICONES.jeux, () => option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', '', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam') + option('ouvrirJeux', 'Ouvrir le dossier des jeux', etat.dossierJeux)
     + (etat.sources.length ? '<h3>Emplacements ajoutés</h3>' + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join('') : '')],
-  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + option('theme', 'Couleur du thème', 'Menus, boutons et sélection', THEMES[profil()?.theme]?.[0] || 'Automatique') + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
+  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + option('theme', 'Couleur du thème', 'Menus, boutons et sélection', THEMES[profil()?.theme]?.[0] || 'Automatique') + interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
   son: ['Son', ICONES.son, () => option('son', `Volume du ${PC}`, 'Monter, baisser ou couper le son') + interrupteur('sons', 'Sons des menus', 'Déplacements, validation et retour', profil()?.sons !== false) + option('musique', "Musique d'accueil", "S'arrête en jeu, sur le web et derrière une autre fenêtre", MUSIQUES.find(([v]) => v === niveauMusique())?.[1])],
   manette: ['Manette', ICONES.manette, () => option('luminosite', 'Luminosité de la manette', 'Barre lumineuse des manettes PlayStation', nomLumiere()) + option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : '') + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)],
   emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom + (versionsMoteurs[x.pret.id]?.nouvelle ? `, version ${versionsMoteurs[x.pret.id].nouvelle} disponible` : '') : x.conseil?.absent ? `${x.conseil.nom} n'existe pas sur Mac` : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? versionsMoteurs[x.pret.id]?.nouvelle ? 'À mettre à jour' : 'Prêt' : x.conseil?.absent ? 'Indisponible' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
@@ -517,14 +517,15 @@ function choisirMoteurJeu(id) {
   ]);
 }
 function reglagesImage(id) {
-  const j = jeu(id), c = ReglagesJeu.CHOIX[moteurDe(j)], tous = profil().image ||= {}, r = tous[id] || {};
+  const j = jeu(id), c = ReglagesJeu.CHOIX[moteurDe(j)], tous = profil().image ||= {}, r = tous[id] || {}, conseil = profil().conseils ? ReglagesJeu.CONSEILS[moteurDe(j)] || {} : {};
+  const nomDe = (k, v) => c[k][1].find(([x]) => x === v)?.[1];
   menu("Réglages d'image", `${j.titre}. Appliqués au prochain lancement.`, [
-    ...Object.entries(c).map(([k, [nom, l]]) => [nom, () => menu(nom, j.titre, [[undefined, "Réglage de l'émulateur"], ...l].map(([v, n]) => [n, () => {
+    ...Object.entries(c).map(([k, [nom, l]]) => [nom, () => menu(nom, j.titre, [...(conseil[k] ? [[undefined, `Conseillé : ${nomDe(k, conseil[k])}`], ['emulateur', "Réglage de l'émulateur"]] : [[undefined, "Réglage de l'émulateur"]]), ...l].map(([v, n]) => [n, () => {
       const neuf = { ...r }; if (v) neuf[k] = v; else delete neuf[k];
       if (Object.keys(neuf).length) tous[id] = neuf; else delete tous[id];
       sauver(); reglagesImage(id);
-    }, '', `<em>${r[k] === v ? 'Choisi' : ''}</em>`])), '', `<em>${esc(l.find(([v]) => v === r[k])?.[1] || "Réglage de l'émulateur")}</em>`]),
-    ...(Object.keys(r).length ? [['Tout remettre par défaut', () => { delete tous[id]; sauver(); avis("Réglages de l'émulateur remis"); }]] : []),
+    }, '', `<em>${r[k] === v ? 'Choisi' : ''}</em>`])), '', `<em>${esc(nomDe(k, r[k]) || (conseil[k] && !r[k] ? `${nomDe(k, conseil[k])} (conseillé)` : "Réglage de l'émulateur"))}</em>`]),
+    ...(Object.keys(r).length ? [['Tout remettre par défaut', () => { delete tous[id]; sauver(); avis('Réglages par défaut remis'); }]] : []),
   ]);
 }
 
@@ -691,7 +692,7 @@ async function lancer(id, normal = false) {
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
   bruit('lance'); rythme();
-  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, image: profil().image?.[id] }).catch(e => ({ erreur: e.message }));
+  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, image: ReglagesJeu.pour(moteurDe(jeu(id)), profil().image?.[id], profil().conseils) }).catch(e => ({ erreur: e.message }));
   if (!r.ok) {
     enJeu = null; rythme();
     if (r.moteurManquant) return moteur(r.moteurManquant);
@@ -1071,6 +1072,7 @@ const ACTIONS = {
   vibrations: () => { const p = profil(); p.vibrations = p.vibrations === false; sauver(); dessiner(true); },
   fond: () => choisirFond(),
   jaquettes: () => { avis('Recherche des images'); chercherJaquettes(true); },
+  conseils: () => { const p = profil(); p.conseils = !p.conseils; sauver(); dessiner(true); },
   animations: () => { const p = profil(); p.animations = !anime(); sauver(); dessiner(true); },
   effacer: () => message('Effacer les données du navigateur ?', 'Tu seras déconnecté des sites.', [['Annuler', () => {}], ['Effacer', async () => { if (!siDemo(await borne.effacerNavigation())) avis('Données effacées'); }]]),
   quitter: () => alimentation(), alimentation: () => alimentation(), captures: () => captures(), retourJeu: () => montrerPause(),

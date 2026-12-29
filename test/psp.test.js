@@ -62,3 +62,12 @@ test('batterie : DualShock 4 et DualSense, message court ignoré', () => {
   assert.deepEqual(L.batterie(ds, 0x31, o(77, 53, 0x13)), { niveau: 35, charge: true });
   assert.equal(L.batterie({ vendorId: 1, productId: 2 }, 1, o(63, 29, 3)), null);
 });
+test("conseils : seulement s'ils sont activés, et jamais à la place d'un choix", () => {
+  const J = require('../ui/reglagesjeu');
+  assert.deepEqual(J.pour('pcsx2', undefined, false), {}); assert.deepEqual(J.pour('ppsspp', { resolution: '2' }, true), { resolution: '2' }); assert.deepEqual(J.pour(null, undefined, true), {});
+  for (const [m, r] of Object.entries(J.CONSEILS)) assert.deepEqual(J.valides(m, r), r);
+  assert.deepEqual(J.valides('pcsx2', J.pour('pcsx2', { resolution: 'emulateur' }, true)), { filtrage: '16' });
+  const d = tmp(); assert.match(voir(I.appliquer({ id: 'pcsx2', exe: path.join(d, 'x') }, { id: 'g' }, J.pour('pcsx2', {}, true), d, d)[1]), /MaxAnisotropy=16\nupscale_multiplier=4/);
+  mettre(path.join(d, 'config', 'config.yml'), 'Video:\n  Resolution Scale: 100\n  Anisotropic Filter Override: 0\n');
+  assert.equal(voir(I.appliquer({ id: 'rpcs3', exe: path.join(d, 'x') }, {}, J.pour('rpcs3', {}, true), d, d)[1]), 'Video:\n  Resolution Scale: 200\n  Anisotropic Filter Override: 16\n');
+});
