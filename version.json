@@ -1,9 +1,9 @@
 {
- "version": "0.18.1",
- "sha256": "f36606b361f0e02052a271a4c8f8c33b3af68831a07d4e531d4a2d03b80718ed",
+ "version": "0.18.2",
+ "sha256": "cc717858f020b976cc2539398c851ee8bb23f9e6558ddd2262a7379d9149ae82",
  "electron": "45.8.2",
  "notes": [
-  "Borne prévient quand un émulateur se referme aussitôt",
-  "Mac : la question de macOS sur Documents arrive avant le jeu"
+  "Mac : le jeu s'affiche toujours au lancement",
+  "3DS : certains jeux refusés à tort démarrent"
  ]
 }
