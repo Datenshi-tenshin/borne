@@ -8,6 +8,7 @@
  "cemu":{"nom":"Cemu","exe":["Cemu.exe"],"unix":["cemu","Cemu"],"args":["-f","-g","{jeu}"],"site":"https://cemu.info/","chemins":[]},
  "azahar":{"nom":"Azahar","exe":["azahar.exe"],"unix":["azahar"],"args":["-f","{jeu}"],"site":"https://azahar-emu.org/","chemins":["%ProgramFiles%/Azahar"]},
  "eden":{"nom":"Eden","exe":["eden.exe"],"unix":["eden"],"args":["-f","-g","{jeu}"],"site":"https://eden-emu.dev/","chemins":["%LOCALAPPDATA%/Programs/Eden"]},
+ "vita3k":{"nom":"Vita3K","exe":["Vita3K.exe"],"unix":["Vita3K"],"args":["--frontend","sdl","-r","{nom}"],"site":"https://vita3k.org/","chemins":[]},
  "xemu":{"nom":"xemu","exe":["xemu.exe"],"unix":["xemu"],"args":["-full-screen","-dvd_path","{jeu}"],"site":"https://xemu.app/","chemins":[]},
  "xenia":{"nom":"Xenia","exe":["xenia_canary.exe","xenia.exe"],"unix":[],"args":["{jeu}"],"site":"https://xenia.jp/","chemins":[]}
 }

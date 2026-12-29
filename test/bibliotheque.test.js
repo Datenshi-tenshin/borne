@@ -156,3 +156,21 @@ test('3DS : titre et icône lus dans un jeu non chiffré', () => {
   const c = arbre({ 'jeux/3ds/y.cci': b, 'cache/x': '' });
   assert.equal(B.scanner([{ chemin: path.join(c, 'jeux') }], path.join(c, 'cache'))[0].icone, undefined);
 });
+test('PS Vita : jeux installés dans Vita3K, lancés par leur numéro, plein écran sans toucher aux réglages', () => {
+  const vita = require('../src/vita'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'vita-')), exe = path.join(d, 'Vita3K.exe'), m = path.join(d, 'mémoire 1');
+  const sfo = o => {
+    const cles = Object.keys(o), k = Buffer.from(cles.join('\0') + '\0'), v = cles.map(c => Buffer.from(o[c] + '\0')), t = Buffer.alloc(20 + 16 * cles.length);
+    t.writeUInt32BE(0x00505346, 0); t.writeUInt32LE(t.length, 8); t.writeUInt32LE(t.length + k.length, 12); t.writeUInt32LE(cles.length, 16);
+    let a = 0, b = 0;
+    cles.forEach((c, i) => { const e = 20 + i * 16; t.writeUInt16LE(a, e); t.writeUInt16LE(0x0204, e + 2); t.writeUInt32LE(v[i].length, e + 4); t.writeUInt32LE(v[i].length, e + 8); t.writeUInt32LE(b, e + 12); a += c.length + 1; b += v[i].length; });
+    return Buffer.concat([t, k, ...v]);
+  };
+  const cfg = `---\nuser-id: 01\nboot-apps-full-screen: false\npref-path: "${m}"\r\n`;
+  fs.writeFileSync(path.join(d, 'config.yml'), cfg);
+  for (const [n, c] of [['PCSB00001', 'gd'], ['NPXS10007', 'sys']]) { const s = path.join(m, 'ux0', 'app', n, 'sce_sys'); fs.mkdirSync(s, { recursive: true }); fs.writeFileSync(path.join(s, 'param.sfo'), sfo({ CATEGORY: c, TITLE: 'Mon\nJeu' })); fs.writeFileSync(path.join(s, 'icon0.png'), 'x'); }
+  const l = B.scanner([], null, exe);
+  assert.deepEqual(l.map(j => [j.titre, j.serie, j.systeme, j.fond]), [['Mon Jeu', 'PCSB00001', 'psvita', null]]); assert.match(l[0].icone, /icon0\.png$/);
+  assert.deepEqual(B.commande({ type: 'app', id: 'vita3k', exe }, l[0].id)[1], ['--frontend', 'sdl', '-r', 'PCSB00001']);
+  const a = vita.reglages(exe, d); assert.equal(fs.readFileSync(a[1], 'utf8'), cfg.replace('screen: false', 'screen: true')); assert.equal(fs.readFileSync(path.join(d, 'config.yml'), 'utf8'), cfg);
+  assert.equal(require('../src/profils').racineSauvegardes('vita3k', exe, d), path.join(m, 'ux0', 'user', '01', 'savedata'));
+});

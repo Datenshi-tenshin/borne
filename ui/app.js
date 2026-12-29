@@ -950,7 +950,7 @@ function majEtat(r, texte) {
   if (texte) avis(texte);
 }
 function ajouter() {
-  menu('Ajouter des jeux', 'Pour quelle console ?', [...etat.systemes].sort((a, b) => (b.id === 'ps3') - (a.id === 'ps3')).map(s => [s.nom, () => menu(s.nom, 'Les fichiers restent où ils sont.', [
+  menu('Ajouter des jeux', 'Pour quelle console ?', [...etat.systemes].sort((a, b) => (b.id === 'ps3') - (a.id === 'ps3')).map(s => [s.nom, () => s.installes ? message(`Jeux ${s.nom}`, s.note) : menu(s.nom, 'Les fichiers restent où ils sont.', [
     ['Choisir des fichiers', () => ajouterDepuis(s, 'fichiers'), 'Une ou plusieurs ISO'],
     ['Choisir un dossier', () => ajouterDepuis(s, 'dossier'), 'Tous les jeux du dossier']])]));
 }

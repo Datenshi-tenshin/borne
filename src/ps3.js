@@ -82,4 +82,4 @@ function idTrophees(chemin) {
   try { return l.dossiers('TROPDIR').filter(n => /^[A-Z]{4}\d{5}_\d\d$/.test(n)); } finally { l.fermer(); }
 }
 
-module.exports = { infos, idTrophees };
+module.exports = { lireSfo, infos, idTrophees };

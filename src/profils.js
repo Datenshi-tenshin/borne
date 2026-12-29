@@ -2,6 +2,7 @@
 // Pour un autre profil, elles sont mises de côté le temps de la partie, puis remises. Rien n'est jamais effacé.
 const fs = require('node:fs');
 const path = require('node:path');
+const vita = require('./vita');
 
 const COTE = '.borne-principal';
 const existe = f => fs.existsSync(f);
@@ -28,6 +29,7 @@ function dossiers(moteur, exe, documents) {
     const zero = '0'.repeat(32), sd = path.join(racine, 'sdmc', 'Nintendo 3DS', zero, zero), titres = path.join(sd, 'title');
     return [path.join(racine, 'states'), path.join(sd, 'extdata'), ...lister(titres).flatMap(h => lister(path.join(titres, h)).map(b => path.join(titres, h, b, 'data')))];
   }
+  if (moteur === 'vita3k') return ['savedata', 'trophy'].map(d => path.join(vita.joueur(exe), d));
   if (moteur === 'eden') return [path.join(racineEden(ici), 'nand', 'user', 'save')];
   return [];
 }

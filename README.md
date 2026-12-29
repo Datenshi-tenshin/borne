@@ -44,13 +44,14 @@ Luminosité : Réglages, Manette. Fonctionne avec la DualShock 4 (USB et Bluetoo
 ## Profils
 Chaque profil a ses favoris, dossiers, temps de jeu, réglages, fond d'écran, captures, connexions du navigateur, sauvegardes et trophées.
 Le premier profil est le principal : il garde les sauvegardes d'origine des émulateurs et ne peut pas être supprimé. Les autres commencent à zéro.
-Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, Azahar et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
+Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, Azahar, Vita3K, Eden et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
 
 ## Sauvegardes et image par jeu
-Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, 3DS, Switch et RetroArch.
+Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, 3DS, Switch, PS Vita et RetroArch.
 Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, Azahar et RetroArch, propres au profil.
 Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaquette de libretro-thumbnails. « Changer le fond » dans les options du jeu.
 Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
+PS Vita : Vita3K, avec le logiciel système de la console. Un jeu s'installe dans Vita3K (un .pkg demande la licence de ta propre console), puis il apparaît dans Borne.
 Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
 
 ## Mise en veille

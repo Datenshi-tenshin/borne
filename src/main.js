@@ -17,6 +17,7 @@ const { explorer } = require('./explorer');
 const C = require('./copies');
 const maj = require('./maj');
 const R = require('./reprise');
+const vita = require('./vita');
 
 // Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -78,9 +79,9 @@ function preparer() {
 }
 
 function analyser() {
-  jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE);
-  jeux.forEach(habiller);
   systemes = B.etatMoteurs({ dossierMoteurs: MOTEURS, choix: config.moteurs });
+  jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE, systemes.find(s => s.id === 'psvita').pret?.exe);
+  jeux.forEach(habiller);
   return { jeux, systemes, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
 }
 
@@ -286,6 +287,7 @@ async function lancer(id, manette = {}) {
     if (moteur.id === 'azahar' && !jeu.idTitre) jeu.idTitre = idTitre(jeu.id);
     args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents')));
   } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
+  if (moteur.id === 'vita3k') try { args.unshift(...vita.reglages(exe, RACINE)); } catch { /* il démarre alors dans une fenêtre */ }
   let utilisateur = null, suivi = null;
   try {
     echange.rendre();

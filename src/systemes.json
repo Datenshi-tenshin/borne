@@ -3,6 +3,7 @@
  {"id":"ps2","nom":"PlayStation 2","teinte":236,"support":"disque","ext":["iso","chd","cso","gz","bin"],"moteurs":["app:pcsx2","core:pcsx2"],"note":"BIOS PS2 requis, à extraire de ta propre console."},
  {"id":"ps3","nom":"PlayStation 3","teinte":350,"support":"disque","ext":["iso"],"dossierJeu":"PS3_GAME","moteurs":["app:rpcs3"],"note":"RPCS3 a besoin du firmware PS3 officiel. Une ISO chiffrée a besoin de sa clé .dkey ou .key à côté, avec le même nom."},
  {"id":"psp","nom":"PSP","teinte":200,"support":"disque","ext":["iso","cso","pbp","chd"],"moteurs":["app:ppsspp","core:ppsspp"]},
+ {"id":"psvita","nom":"PS Vita","alias":["vita"],"teinte":212,"support":"cartouche","ext":[],"installes":true,"moteurs":["app:vita3k"],"note":"Les jeux PS Vita s'installent dans Vita3K (menu Fichier), avec leur licence. Ils apparaissent ensuite dans Borne tout seuls."},
  {"id":"nes","nom":"NES","teinte":4,"support":"cartouche","ext":["nes","fds","zip"],"moteurs":["core:mesen","core:nestopia","core:fceumm"]},
  {"id":"snes","nom":"Super Nintendo","alias":["sfc"],"teinte":268,"support":"cartouche","ext":["sfc","smc","zip"],"moteurs":["core:snes9x"]},
  {"id":"n64","nom":"Nintendo 64","teinte":142,"support":"cartouche","ext":["z64","n64","v64"],"moteurs":["core:mupen64plus_next"]},

@@ -4,6 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ps3 = require('./ps3');
 const n3ds = require('./n3ds');
+const vita = require('./vita');
 
 const SYSTEMES = require('./systemes.json');
 const APPS = require('./applications.json');
@@ -67,7 +68,7 @@ function scannerSysteme(systeme, racine) {
 const parNom = nom => SYSTEMES.find(s => s.id === nom || s.alias?.includes(nom));
 
 // Une source est un fichier ou un dossier lié à une console, ou un dossier rangé par console (systeme absent).
-function scanner(sources, cache) {
+function scanner(sources, cache, vita3k) {
   const jeux = new Map();
   const ajouter = liste => { for (const j of liste) if (!jeux.has(j.id)) jeux.set(j.id, j); };
   for (const { chemin, systeme } of sources) {
@@ -96,6 +97,7 @@ function scanner(sources, cache) {
       j.icone = i.icone;
     } catch { /* fichier illisible : on garde son nom */ }
   }
+  if (vita3k) ajouter(vita.jeux(vita3k));
   return [...jeux.values()].sort((a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true }));
 }
 
@@ -159,7 +161,7 @@ function etatMoteurs(options) {
       id: appId, nom: APPS[appId].nom, site: APPS[appId].site,
       coeur: type === 'core' ? nom : null, installe: !!app(appId),
     };
-    return { id: s.id, nom: s.nom, teinte: s.teinte, support: s.support, note: s.note || null, pret, conseil };
+    return { id: s.id, nom: s.nom, teinte: s.teinte, support: s.support, installes: !!s.installes, note: s.note || null, pret, conseil };
   });
 }
 
@@ -167,7 +169,7 @@ function commande(moteur, jeu, configRetroarch) {
   if (moteur.type === 'core') {
     return [moteur.exe, ['-L', moteur.coeur, '--appendconfig', configRetroarch, '--fullscreen', '--verbose', jeu]];
   }
-  return [moteur.exe, APPS[moteur.id].args.map(a => a.replace('{jeu}', () => jeu))];
+  return [moteur.exe, APPS[moteur.id].args.map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
 }
 
 module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre };

@@ -5,7 +5,7 @@ const path = require('node:path');
 const { titre } = require('./bibliotheque');
 
 const DEPOTS = {
-  ps1: 'Sony_-_PlayStation', ps2: 'Sony_-_PlayStation_2', ps3: 'Sony_-_PlayStation_3', psp: 'Sony_-_PlayStation_Portable',
+  ps1: 'Sony_-_PlayStation', ps2: 'Sony_-_PlayStation_2', ps3: 'Sony_-_PlayStation_3', psp: 'Sony_-_PlayStation_Portable', psvita: 'Sony_-_PlayStation_Vita',
   nes: 'Nintendo_-_Nintendo_Entertainment_System', snes: 'Nintendo_-_Super_Nintendo_Entertainment_System', n64: 'Nintendo_-_Nintendo_64',
   gc: 'Nintendo_-_GameCube', wii: 'Nintendo_-_Wii', wiiu: 'Nintendo_-_Wii_U', gb: 'Nintendo_-_Game_Boy', gbc: 'Nintendo_-_Game_Boy_Color',
   gba: 'Nintendo_-_Game_Boy_Advance', nds: 'Nintendo_-_Nintendo_DS', '3ds': 'Nintendo_-_Nintendo_3DS', mastersystem: 'Sega_-_Master_System_-_Mark_III',
