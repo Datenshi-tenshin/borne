@@ -3,6 +3,8 @@ const $ = s => document.querySelector(s);
 const vue = $('#vue'), couche = $('#couche'), curseur = $('#curseur');
 const DDG = 'https://duckduckgo.com/';
 let etat = await borne.etat();
+// Parties en veille du profil en cours : { jeu: { date, moteur } }.
+let reprises = await borne.reprises().catch(() => ({}));
 etat.demarrage = await borne.demarrage().catch(() => null);
 const D = etat.profils?.liste?.length ? etat.profils : { actif: null, liste: [] };
 let ecran = 'accueil', filtre = 'tous', choisi = null, enJeu = null, fenetreActive = true, pile = [], manette = null;
@@ -58,6 +60,7 @@ const THEMES = { ocean: ['Océan', 205], emeraude: ['Émeraude', 155], or: ['Or'
 function teinter(auto) {
   const [, t = auto, s = 1] = THEMES[profil()?.theme] || [], r = document.documentElement.style, choisi = !!THEMES[profil()?.theme];
   r.setProperty('--t', t); r.setProperty('--s', s);
+  if (choisi) r.setProperty('--oui', s ? `hsl(${t} 75% 42%)` : '#7d8696'); else r.removeProperty('--oui');
   r.setProperty('--accent', choisi && s ? `hsl(${t} 90% 80%)` : 'var(--encre)');
 }
 
@@ -66,7 +69,6 @@ let decorCle, toileFond = null, nouvelle = null;
 // Un jeu montre toujours son propre fond ; partout ailleurs, c'est le fond d'écran du profil.
 function decor(j) {
   const f = j?.fond ? null : profil()?.fond;
-  document.body.classList.toggle('fond-perso', !!f);
   const cle = f ? JSON.stringify(f) : j ? `${j.id}|${j.fond}` : 'neutre';
   const t = f ? f.teinte ?? 222 : j ? sys(j.systeme).teinte : 222;
   teinter(t);
@@ -149,7 +151,7 @@ function fiche() {
   if (j) {
     decor(j);
     const s = sys(j.systeme), jo = p?.joues[j.id];
-    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits"><div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(s.pret.nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${enJeu === j.id ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
+    $('#fiche').innerHTML = `<h1>${esc(j.titre)}</h1><dl class="faits">${reprisePrete(j) ? `<div><dt>Partie en veille</dt><dd>${quand(reprisePrete(j).date)}</dd></div>` : ''}<div><dt>Console</dt><dd>${esc(s.nom)}</dd></div><div><dt>Dernière partie</dt><dd>${quand(jo?.dernier)}</dd></div><div><dt>Temps de jeu</dt><dd>${duree(jo?.secondes)}</dd></div><div><dt>Émulateur</dt><dd>${s.pret ? esc(s.pret.nom) : 'À installer'}</dd></div></dl><div class="boutons"><button class="btn fort" data-a="lancer" data-id="${esc(j.id)}" data-cle="jouer">${enJeu === j.id || reprisePrete(j) ? 'Reprendre' : jo?.dernier && !Object.values(p.joues).some(x => x.dernier > jo.dernier) ? 'Continuer' : 'Jouer'}</button><button class="btn" data-a="options" data-id="${esc(j.id)}" data-cle="opt" aria-label="Options du jeu">${ICONES.points}</button></div>`;
     return;
   }
   const d = p?.dossiers.find(x => 'd:' + x.id === choisi);
@@ -334,7 +336,7 @@ function quiJoue(bloque) {
     if (id === '+') return creerProfil();
     fermer(true);
     if (id === 'gerer') return gererProfil();
-    D.actif = id; choisi = null; sauver(); eclairer(); aller('accueil');
+    D.actif = id; choisi = null; sauver().then(chargerReprises); eclairer(); aller('accueil');
   });
 }
 const PROFILS_MAX = 5;
@@ -344,7 +346,7 @@ async function creerProfil() {
   const n = D.liste.length, noms = D.liste.map(p => p.nom);
   const p = { id: nouvelId(), nom: `Joueur ${[1, 2, 3, 4, 5].find(i => !noms.includes(`Joueur ${i}`))}`, avatar: n % 8, favoris: [], dossiers: [], joues: {} };
   if (!await editerProfil(p, true)) return;
-  D.liste.push(p); D.actif = p.id; choisi = null; sauver();
+  D.liste.push(p); D.actif = p.id; choisi = null; reprises = {}; sauver().then(chargerReprises);
   while (pile.length) fermer(true);
   eclairer(); aller('accueil');
   avis(D.liste.length > 1 ? `Bienvenue ${p.nom}. Tes sauvegardes et tes trophées commencent à zéro.` : `Bienvenue ${p.nom}`);
@@ -653,7 +655,7 @@ function options(id) {
   const p = profil(), j = jeu(id);
   if (!j) return;
   menu(j.titre, sys(j.systeme).nom + (j.serie ? `, ${j.serie}` : ''), [
-    ['Jouer', () => lancer(id)],
+    ...(reprisePrete(j) && enJeu !== id ? [['Reprendre la partie en veille', () => lancer(id), quand(reprisePrete(j).date)], ['Démarrer normalement', () => message('Démarrer normalement ?', 'Le jeu repart du début, avec tes sauvegardes. La partie en veille sera effacée après une minute de jeu.', [['Annuler', () => {}], ['Démarrer', () => lancer(id, true)]])]] : [['Jouer', () => lancer(id)]]),
     [p.favoris.includes(id) ? 'Retirer des favoris' : 'Ajouter aux favoris', () => favori(id)],
     ['Ranger dans un dossier', () => menu('Ranger dans un dossier', j.titre, [
       ...p.dossiers.map(d => { const dedans = d.jeux.includes(id); return [d.nom, () => { d.jeux = dedans ? d.jeux.filter(x => x !== id) : [...d.jeux, id]; sauver(); avis(dedans ? `Retiré de ${d.nom}` : `Ajouté à ${d.nom}`); dessiner(true); }, '', `<em>${dedans ? 'Retirer' : ''}</em>`]; }),
@@ -666,16 +668,17 @@ function options(id) {
     ["Montrer le fichier", async () => siDemo(await borne.montrer(id))],
   ]);
 }
-async function lancer(id) {
+async function lancer(id, normal = false) {
   if (enJeu === id) return reprendre();
   if (enJeu) {
     if (!enPause) return;
+    if (veillable(jeu(enJeu))) return message(`Fermer ${jeu(enJeu).titre} ?`, `Un seul jeu peut tourner à la fois. En veille, tu le reprendras exactement ici après ${jeu(id).titre}.`, [['Annuler', () => {}], ['Mettre en veille et lancer', () => mettreEnVeille(id)], ['Fermer et lancer', () => { suivant = id; borne.arreter(); }]]);
     return message(`Fermer ${jeu(enJeu).titre} ?`, `Un seul jeu peut tourner à la fois. Ce qui n'est pas sauvegardé sera perdu avant de lancer ${jeu(id).titre}.`, [['Annuler', () => {}], ['Fermer et lancer', () => { suivant = id; borne.arreter(); }]]);
   }
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
   bruit('lance'); rythme();
-  const r = await borne.lancer(id, { luminosite: profil().luminosite, vibrations: profil().vibrations, image: profil().image?.[id] }).catch(e => ({ erreur: e.message }));
+  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, image: profil().image?.[id] }).catch(e => ({ erreur: e.message }));
   if (!r.ok) {
     enJeu = null; rythme();
     if (r.moteurManquant) return moteur(r.moteurManquant);
@@ -756,7 +759,24 @@ function ficheJeu() {
     if (a === 'changer') changerDeJeu();
   });
 }
-const confirmerFermeture = () => message(`Fermer ${jeu(enJeu).titre} ?`, "Ce qui n'est pas sauvegardé dans le jeu sera perdu.", [['Annuler', () => {}], ['Fermer le jeu', () => borne.arreter()]]);
+const confirmerFermeture = () => (veillable(jeu(enJeu))
+  ? message(`Fermer ${jeu(enJeu).titre} ?`, "En veille, tu reprendras exactement ici. En fermant le jeu, ce qui n'est pas sauvegardé sera perdu.", [['Annuler', () => {}], ['Mettre en veille', () => mettreEnVeille()], ['Fermer le jeu', () => borne.arreter()]])
+  : message(`Fermer ${jeu(enJeu).titre} ?`, "Ce qui n'est pas sauvegardé dans le jeu sera perdu.", [['Annuler', () => {}], ['Fermer le jeu', () => borne.arreter()]]));
+// Émulateurs capables de garder une partie telle quelle (src/reprise.js).
+const veillable = j => ['pcsx2', 'rpcs3', 'azahar'].includes(sys(j.systeme).pret?.id);
+const reprisePrete = j => reprises[j.id]?.moteur && reprises[j.id].moteur === sys(j.systeme).pret?.id ? reprises[j.id] : null;
+async function mettreEnVeille(apres = null) {
+  if (occupe || !enJeu) return;
+  if (borne.demo) return borne.arreter();
+  occupe = true; enPause = false; suivant = apres;
+  montrerPause();
+  ecranJeu.querySelector('.titre p').textContent = 'Mise en veille. Le jeu se ferme tout seul, ne touche à rien.';
+  const r = await borne.veille().catch(e => ({ erreur: e.message }));
+  if (!r.erreur || !enJeu) return; // la suite vient avec la fermeture du jeu
+  occupe = false; suivant = null;
+  if (r.pause) { enPause = true; relacher = true; infosPause = r.pause; montrerPause(); eclairer(); }
+  message('Mise en veille impossible', r.erreur);
+}
 function changerDeJeu() {
   const joues = profil()?.joues || {};
   const l = etat.jeux.filter(j => j.id !== enJeu).sort((a, b) => (joues[b.id]?.dernier || 0) - (joues[a.id]?.dernier || 0)).slice(0, 12);
@@ -896,7 +916,9 @@ async function reprendre() {
   await borne.reprendre().catch(() => {});
   occupe = false;
 }
-borne.sur('fin', r => {
+async function chargerReprises() { reprises = await borne.reprises().catch(() => ({})); if (ecran === 'accueil' && !pile.length) fiche(); }
+borne.sur('fin', async r => {
+  if (!borne.demo) reprises = await borne.reprises().catch(() => reprises);
   const id = enJeu, p = D.liste.find(x => x.id === joueur), apres = suivant;
   while (pile.length) fermer(true);
   enJeu = null; enPause = false; ecranJeu = null; suivant = null; occupe = false;
@@ -908,6 +930,8 @@ borne.sur('fin', r => {
   dessiner(true);
   if (apres) return lancer(apres);
   if (r.erreur) message('Le jeu s\'est arrêté', r.erreur);
+  else if (r.note) message('Partie en veille', r.note);
+  else if (r.veille) avis('Partie mise en veille');
 });
 function moteur(id) {
   const s = sys(id), c = s.conseil;

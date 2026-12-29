@@ -9,12 +9,15 @@ const lister = d => { try { return fs.readdirSync(d); } catch { return []; } };
 const valide = id => /^[a-z0-9]{1,40}$/i.test(id || '');
 
 // Dossiers de sauvegardes de l'émulateur, qu'ils existent déjà ou non.
+function racinePcsx2(exe, documents) {
+  const ici = path.dirname(exe);
+  return ['portable.txt', 'portable.ini'].some(f => existe(path.join(ici, f))) ? ici : path.join(documents, 'PCSX2');
+}
 function dossiers(moteur, exe, documents) {
   const ici = path.dirname(exe);
   if (moteur === 'rpcs3') return [path.join(ici, 'savestates')];
   if (moteur === 'pcsx2') {
-    const portable = ['portable.txt', 'portable.ini'].some(f => existe(path.join(ici, f)));
-    const racine = portable ? ici : path.join(documents, 'PCSX2');
+    const racine = racinePcsx2(exe, documents);
     let ini = '';
     try { ini = fs.readFileSync(path.join(racine, 'inis', 'PCSX2.ini'), 'utf8'); } catch { /* premier lancement */ }
     const partie = ini.match(/^\[Folders\][^\[]*/m)?.[0] || '';
@@ -95,4 +98,4 @@ function utilisateurPS3(exe, profil, connus) {
   if (!existe(nom)) fs.writeFileSync(nom, ((profil.nom || '').normalize('NFD').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16)).padEnd(3, '_'));
   return n;
 }
-module.exports = { creer, dossiers, racineSauvegardes, utilisateurPS3, valide };
+module.exports = { creer, dossiers, racinePcsx2, racineSauvegardes, utilisateurPS3, valide };

@@ -19,6 +19,8 @@ if (process.platform === 'win32') {
     devant: user32.func('intptr __stdcall GetForegroundWindow()'),
     avancer: user32.func('bool __stdcall SetForegroundWindow(intptr hwnd)'),
     touche: user32.func('void __stdcall keybd_event(uint8 touche, uint8 code, uint32 options, uintptr extra)'),
+    message: user32.func('bool __stdcall PostMessageW(intptr hwnd, uint32 msg, uintptr w, intptr l)'),
+    texte: user32.func('int __stdcall GetWindowTextW(intptr hwnd, void *texte, int max)'),
     entree: user32.func('uint32 __stdcall SendInput(uint32 n, void *entrees, int taille)'),
   };
 }
@@ -71,4 +73,33 @@ function volume(sens) {
   return true;
 }
 
-module.exports = { volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };
+// Demande au jeu de se fermer, comme la croix de sa fenêtre. Hors de Windows (essais), des signaux en tiennent lieu.
+function demanderFermeture(pid) {
+  if (!w) return signal(pid, 'SIGTERM');
+  const hwnd = fenetreDe(pid);
+  return !!hwnd && w.message(hwnd, 0x0010, 0, 0); // WM_CLOSE
+}
+function titre(pid) {
+  if (!w) return ' | ';
+  const hwnd = fenetreDe(pid), b = Buffer.alloc(1024);
+  return hwnd ? b.toString('utf16le', 0, w.texte(hwnd, b, 512) * 2) : '';
+}
+// Combinaison de touches (codes Windows), envoyée seulement si le jeu est bien au premier plan.
+async function touches(pid, codes) {
+  if (!w) return signal(pid, codes.at(-1) === 0x79 ? 'SIGUSR2' : 'SIGUSR1');
+  const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+  for (let i = 0; i < 5; i++) {
+    const hwnd = fenetreDe(pid), p = [0];
+    if (hwnd) { w.pidDe(w.devant(), p); if (p[0] !== pid) { ramenerJeu(pid); await attendre(300); w.pidDe(w.devant(), p); } }
+    if (p[0] === pid) {
+      for (const c of codes) w.touche(c, 0, 0, 0);
+      await attendre(60);
+      for (const c of [...codes].reverse()) w.touche(c, 0, 2, 0);
+      return true;
+    }
+    await attendre(300);
+  }
+  return false;
+}
+
+module.exports = { demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };

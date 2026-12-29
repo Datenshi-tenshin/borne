@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { valides } = require('../ui/reglagesjeu');
+const { racinePcsx2 } = require('./profils');
 
 const lire = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
@@ -37,43 +38,72 @@ function ps3(exe, serie, r, sortie) {
   }
   return [];
 }
-function ps2(r, sortie) {
+// Numéro du disque (SLES-12345), lu dans son fichier de démarrage. Introuvable dans une image compressée.
+function seriePS2(jeu) {
+  try {
+    const h = fs.openSync(jeu, 'r');
+    try {
+      const b = Buffer.alloc(8 << 20), n = fs.readSync(h, b, 0, b.length, 0);
+      const m = b.toString('latin1', 0, n).match(/cdrom0:\\+([A-Z]{4})[_-](\d{3})\.?(\d{2})/i);
+      return m ? `${m[1].toUpperCase()}-${m[2]}${m[3]}` : null;
+    } finally { fs.closeSync(h); }
+  } catch { return null; }
+}
+// Ce fichier remplace celui que PCSX2 garde pour le jeu : on part donc de celui de la personne. Il active aussi la mise en veille.
+function ps2(exe, jeu, r, sortie, documents) {
+  const siens = path.join(racinePcsx2(exe, documents), 'gamesettings');
+  let l = [];
+  try { l = fs.readdirSync(siens).filter(f => /\.ini$/i.test(f)); } catch { /* aucun */ }
+  const serie = l.length ? seriePS2(jeu.id) : null, f0 = serie && l.find(f => f.toUpperCase().startsWith(`${serie}_`));
+  if (l.length && !serie && !Object.keys(r).length) return [];
   const v = {};
   if (r.resolution) v.upscale_multiplier = r.resolution;
   if (r.format) v.AspectRatio = r.format;
   if (r.fluidite) v.VsyncEnable = r.fluidite;
   const f = path.join(sortie, 'pcsx2-borne.ini');
-  fs.writeFileSync(f, modifier('', 'EmuCore/GS', v));
+  let texte = (f0 && lire(path.join(siens, f0))) || '';
+  if (Object.keys(v).length) texte = modifier(texte, 'EmuCore/GS', v);
+  texte = modifier(modifier(texte, 'EmuCore', { SaveStateOnShutdown: 'true' }), 'UI', { ConfirmShutdown: 'false' });
+  fs.writeFileSync(f, texte);
   return ['-gamecfg', f];
 }
 // Azahar recopie les réglages du jeu dans ses réglages généraux : les siens sont notés avant la partie, puis remis.
 const MEMO = 'azahar-avant.json';
+// Raccourcis que Borne envoie à Azahar pour garder et recharger une partie, le temps de celle-ci.
+const RAPIDE = 'Shortcuts\\Main%20Window\\Quick%20';
+const VEILLE = { [`${RAPIDE}Save\\KeySeq`]: 'Ctrl+Shift+F9', [`${RAPIDE}Load\\KeySeq`]: 'Ctrl+Shift+F10', saveStateWarning: 'false' };
 const valeur = (texte, cle) => texte.split(/\r?\n/).find(l => l.startsWith(`${cle}=`))?.slice(cle.length + 1);
 function noter(f, v, sortie) {
   const texte = lire(f), cles = {};
   if (texte === null) return;
-  for (const cle of ['resolution_factor', 'use_vsync']) if (v[cle]) cles[cle] = { pose: v[cle], avant: valeur(texte, cle), defaut: valeur(texte, `${cle}\\default`) };
+  for (const cle of ['resolution_factor', 'use_vsync', ...Object.keys(VEILLE)]) if (v[cle]) cles[cle] = { partie: cle in VEILLE ? 'UI' : 'Renderer', pose: v[cle], avant: valeur(texte, cle), defaut: valeur(texte, `${cle}\\default`) };
   if (Object.keys(cles).length) fs.writeFileSync(path.join(sortie, MEMO), JSON.stringify({ f, cles }));
 }
 function rendre(sortie) {
   const memo = path.join(sortie, MEMO), brut = lire(memo);
   if (brut === null) return;
   try {
-    const { f, cles } = JSON.parse(brut), texte = lire(f), v = {};
+    const { f, cles } = JSON.parse(brut), texte = lire(f), parties = {};
     for (const [cle, c] of Object.entries(cles)) {
-      if (texte === null || valeur(texte, cle) !== c.pose || c.avant === c.pose) continue;
+      if (texte === null || valeur(texte, cle) !== c.pose || (c.avant === c.pose && c.defaut !== 'true')) continue;
+      const v = parties[c.partie || 'Renderer'] ||= {};
       if (c.avant !== undefined) v[cle] = c.avant;
       v[`${cle}\\default`] = c.defaut ?? (c.avant === undefined ? 'true' : 'false');
     }
-    if (Object.keys(v).length) fs.writeFileSync(f, modifier(texte, 'Renderer', v));
+    const neuf = Object.entries(parties).reduce((t, [partie, v]) => modifier(t, partie, v), texte);
+    if (neuf !== texte) fs.writeFileSync(f, neuf);
   } catch (e) { if (!(e instanceof SyntaxError)) throw e; }
   fs.rmSync(memo, { force: true });
 }
 // Azahar a déjà un fichier par jeu : seules nos deux clés y changent.
 function n3ds(exe, titre, r, sortie) {
-  if (!titre) return;
   const ici = path.dirname(exe);
-  const f = path.join(fs.existsSync(path.join(ici, 'user')) ? path.join(ici, 'user') : path.join(process.env.APPDATA || ici, 'Azahar'), 'config', 'custom', `${titre}.ini`);
+  const config = path.join(fs.existsSync(path.join(ici, 'user')) ? path.join(ici, 'user') : path.join(process.env.APPDATA || ici, 'Azahar'), 'config');
+  const general = path.join(config, 'qt-config.ini'), texte = lire(general);
+  noter(general, { ...r.resolution && { resolution_factor: r.resolution }, ...r.fluidite && { use_vsync: r.fluidite }, ...VEILLE }, sortie);
+  if (texte !== null) fs.writeFileSync(general, modifier(texte, 'UI', Object.fromEntries(Object.entries(VEILLE).flatMap(([c, x]) => [[c, x], [`${c}\\default`, 'false']]))));
+  if (!titre) return;
+  const f = path.join(config, 'custom', `${titre}.ini`);
   const avant = lire(f);
   if (avant === null && !Object.keys(r).length) return;
   const v = {};
@@ -81,17 +111,16 @@ function n3ds(exe, titre, r, sortie) {
     if (x) { v[`${cle}\\use_global`] = 'false'; v[cle] = x; } else if (avant?.includes(`${cle}\\use_global=false`)) v[`${cle}\\use_global`] = 'true';
   }
   if (!Object.keys(v).length) return;
-  noter(path.join(path.dirname(f), '..', 'qt-config.ini'), v, sortie);
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(f, modifier(avant || '', 'Renderer', v));
 }
 const retroarch = r => (r.format ? `aspect_ratio_index = "${r.format}"\n` : '') + (r.fluidite ? `video_vsync = "${r.fluidite}"\n` : '');
 
-function appliquer(moteur, jeu, reglages, sortie) {
+function appliquer(moteur, jeu, reglages, sortie, documents) {
   rendre(sortie);
   const r = valides(moteur.id, reglages), vide = !Object.keys(r).length;
   if (moteur.id === 'azahar') { n3ds(moteur.exe, jeu.idTitre, r, sortie); return []; }
-  if (vide) return [];
-  return moteur.id === 'rpcs3' ? ps3(moteur.exe, jeu.serie, r, sortie) : moteur.id === 'pcsx2' ? ps2(r, sortie) : [];
+  if (moteur.id === 'pcsx2') return ps2(moteur.exe, jeu, r, sortie, documents);
+  return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie) : [];
 }
 module.exports = { appliquer, rendre, modifier, retroarch: r => retroarch(valides('retroarch', r)) };

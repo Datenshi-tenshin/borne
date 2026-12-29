@@ -53,6 +53,10 @@ Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaq
 Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
 Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
 
+## Mise en veille
+Bouton PS, Fermer le jeu, « Mettre en veille » : l'émulateur garde la partie telle quelle, puis « Reprendre » sur l'accueil la rouvre au même endroit. Une partie en veille par jeu et par profil, dans `Documents\Borne\Sauvegardes\reprises`.
+Fonctionne avec PCSX2, RPCS3 et Azahar. Impossible avec Eden, pas encore prévu pour les autres. Elle ne remplace pas les sauvegardes du jeu : après une mise à jour de l'émulateur, elle peut devenir illisible (« Démarrer normalement » dans les options du jeu).
+
 ## Ajouter une console
 `src/systemes.json` décrit les consoles, `src/applications.json` les émulateurs et leur commande de lancement.
 

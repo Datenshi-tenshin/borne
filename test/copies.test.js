@@ -42,8 +42,12 @@ test('image : une copie de la configuration, l\'original intact', () => {
   assert.equal(voir(a[1]), cfg.replace('Video:\n', 'Video:\n  Resolution Scale: 200\n').replace('limit: Auto', 'limit: 60'));
   assert.equal(voir(path.join(d, 'config', 'config.yml')), cfg);
   assert.deepEqual(I.appliquer({ id: 'rpcs3', exe }, {}, {}, d), []);
-  const p = I.appliquer({ id: 'pcsx2', exe }, {}, { resolution: '3', format: '16:9' }, d);
-  assert.equal(voir(p[1]).trim(), '[EmuCore/GS]\nAspectRatio=16:9\nupscale_multiplier=3');
+  const p = I.appliquer({ id: 'pcsx2', exe }, {}, { resolution: '3', format: '16:9' }, d, d);
+  assert.equal(voir(p[1]).trim(), '[EmuCore/GS]\nAspectRatio=16:9\nupscale_multiplier=3\n[EmuCore]\nSaveStateOnShutdown=true\n[UI]\nConfirmShutdown=false');
+  // Les réglages déjà faits dans PCSX2 pour ce jeu sont repris ; sans pouvoir le reconnaître, on n'y touche pas.
+  const iso = path.join(d, 'g.iso'); mettre(iso, 'x'.repeat(5000) + 'BOOT2 = cdrom0:\\SLES_123.45;1'); mettre(path.join(d, 'PCSX2', 'gamesettings', 'SLES-12345_ABCD1234.ini'), '[EmuCore/GS]\nupscale_multiplier=5\n');
+  assert.match(voir(I.appliquer({ id: 'pcsx2', exe }, { id: iso }, {}, d, d)[1]), /upscale_multiplier=5/);
+  assert.deepEqual(I.appliquer({ id: 'pcsx2', exe }, { id: exe }, {}, d, d), []);
   const az = { id: 'azahar', exe: path.join(d, 'az', 'azahar.exe') }, ini = path.join(d, 'az', 'user', 'config', 'custom', '0004.ini');
   mettre(ini, '[Audio]\nx=1\n');
   I.appliquer(az, { idTitre: '0004' }, { resolution: '4' }, d); assert.match(voir(ini), /\[Audio\]\nx=1\n\[Renderer\]\nresolution_factor=4\nresolution_factor\\use_global=false/);
@@ -80,7 +84,13 @@ test('Azahar : les réglages généraux reviennent après la partie', () => {
   assert.equal(jouer(r, avant.replace('factor=3', 'factor=2')), avant.replace('factor=3', 'factor=2')); // changé par la personne
   assert.equal(jouer({}, pollue), pollue);
   fs.writeFileSync(qt, avant); im.appliquer({ id: 'azahar', exe: path.join(d, 'azahar.exe') }, { idTitre: 'ABC' }, r, d); fs.writeFileSync(qt, pollue);
-  im.appliquer({ id: 'pcsx2', exe: 'x' }, {}, {}, d); // après une coupure, au lancement suivant
+  im.appliquer({ id: 'pcsx2', exe: 'x' }, {}, {}, d, d); // après une coupure, au lancement suivant
   assert.equal(fs.readFileSync(qt, 'utf8'), avant);
   assert.ok(!fs.existsSync(path.join(d, 'azahar-avant.json')));
+  // Raccourcis de mise en veille : posés le temps de la partie, puis rendus.
+  const S = 'Shortcuts\\Main%20Window\\Quick%20Save\\KeySeq', ui = `${avant}\r\n[UI]\r\n${S}\\default=false\r\n${S}=F5\r\n`;
+  fs.writeFileSync(qt, ui); im.appliquer({ id: 'azahar', exe: path.join(d, 'azahar.exe') }, {}, {}, d);
+  assert.ok(fs.readFileSync(qt, 'utf8').includes(`${S}=Ctrl+Shift+F9`)); im.rendre(d);
+  const apres = fs.readFileSync(qt, 'utf8'); assert.ok(apres.includes(`${S}=F5`)); assert.match(apres, /Quick%20Load\\KeySeq\\default=true/);
+  im.appliquer({ id: 'azahar', exe: path.join(d, 'azahar.exe') }, {}, {}, d); im.rendre(d); assert.equal(fs.readFileSync(qt, 'utf8'), apres); // et encore à la partie suivante
 });

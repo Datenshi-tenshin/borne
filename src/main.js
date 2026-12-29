@@ -16,6 +16,7 @@ const { idTitre } = require('./n3ds');
 const { explorer } = require('./explorer');
 const C = require('./copies');
 const maj = require('./maj');
+const R = require('./reprise');
 
 // Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -48,6 +49,7 @@ let images = {}, decors = {}, recherche = null;
 let profil = { id: null, nom: '' };
 const echange = P.creer(path.join(RACINE, 'sauvegardes-en-place.json'), app.getPath('documents'));
 const copies = C.creer(path.join(SAUVEGARDES, 'copies'));
+const reprises = R.creer(path.join(SAUVEGARDES, 'reprises'), app.getPath('documents'));
 let win, enCours = null, enPause = false, partie = null, derniereImage = null, jeux = [], systemes = [], config;
 
 function lire(fichier, defaut) {
@@ -282,7 +284,7 @@ async function lancer(id, manette = {}) {
   }
   try {
     if (moteur.id === 'azahar' && !jeu.idTitre) jeu.idTitre = idTitre(jeu.id);
-    args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE));
+    args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents')));
   } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
   let utilisateur = null, suivi = null;
   try {
@@ -303,14 +305,18 @@ async function lancer(id, manette = {}) {
     const racine = racineSauvegardes(moteur, utilisateur);
     if (racine) suivi = copies.avant(moteur.id, racine, profil.id, jeu.id);
   } catch { /* copie impossible : le jeu reste jouable */ }
+  let veilleuse = null;
+  // Sans son fichier de réglages, PCSX2 demanderait confirmation et ne garderait rien.
+  try { if (moteur.id !== 'pcsx2' || args.includes('-gamecfg')) veilleuse = reprises.preparer(moteur.id, exe, jeu.id, profil.id, args, manette.normal); } catch (e) { console.warn('Partie en veille :', e.message); }
   const journal = fs.openSync(path.join(RACINE, 'dernier-lancement.log'), 'w');
   fs.writeSync(journal, `${exe} ${args.map(a => JSON.stringify(a)).join(' ')}\n\n`);
   const debut = Date.now();
   const enfant = spawn(exe, args, { cwd: path.dirname(exe), stdio: ['ignore', journal, journal] });
   enCours = enfant;
-  partie = { jeu, exe, utilisateur, suivi, profil, debut, pauses: 0, pauseDepuis: 0 };
+  partie = { jeu, exe, utilisateur, suivi, veilleuse, profil, debut, pauses: 0, pauseDepuis: 0 };
+  if (veilleuse?.pose) rechargerAzahar(enfant, veilleuse).catch(e => console.warn('Partie en veille :', e.message));
   let fini = false;
-  const terminer = erreur => {
+  const terminer = (erreur, plantage = false) => {
     if (fini) return;
     fini = true;
     enCours = null;
@@ -318,17 +324,23 @@ async function lancer(id, manette = {}) {
     enPause = false;
     partie = derniereImage = null;
     fs.closeSync(journal);
+    let garde = false, note = null;
+    if (veilleuse) {
+      try { garde = reprises.finir(veilleuse, { secondes, plantage, veille: enfant.veille }); } catch (e) { console.warn('Partie en veille :', e.message); }
+      if (enfant.veille && !garde) note = "L'émulateur s'est fermé sans garder la partie. Reprends depuis ta dernière sauvegarde dans le jeu.";
+      else if (veilleuse.reprise && !veilleuse.chargee && !garde && secondes >= 10) note = "La partie en veille n'a pas pu être rechargée. Elle est toujours gardée : tu peux réessayer.";
+    }
     if (suivi) try { copies.apres(suivi, secondes); } catch (e) { console.warn('Copie des sauvegardes :', e.message); }
     rendreSauvegardes();
     if (win && !win.isDestroyed()) { win.setAlwaysOnTop(false); win.show(); win.focus(); }
-    envoyer('fin', { id, secondes, erreur });
+    envoyer('fin', { id, secondes, erreur, note, veille: garde });
   };
-  enfant.once('error', e => terminer(`${moteur.nom} n'a pas pu démarrer : ${e.message}`));
+  enfant.once('error', e => terminer(`${moteur.nom} n'a pas pu démarrer : ${e.message}`, true));
   enfant.once('exit', (code, signal) => {
     if (enfant.arretDemande || (!code && !signal)) return terminer(null);
     const tot = Date.now() - debut < 10000;
     // Certains émulateurs rendent un code non nul en quittant normalement : on n'alerte qu'au démarrage ou sur un plantage.
-    terminer(tot || signal ? `${moteur.nom} s'est arrêté ${tot ? 'aussitôt' : 'brutalement'} (${signal || `code ${code}`}). Le détail est dans dernier-lancement.log, dans le dossier Borne.` : null);
+    terminer(tot || signal ? `${moteur.nom} s'est arrêté ${tot ? 'aussitôt' : 'brutalement'} (${signal || `code ${code}`}). Le détail est dans dernier-lancement.log, dans le dossier Borne.` : null, true);
   });
   return { ok: true, moteur: moteur.nom, retroarch: moteur.type === 'core' };
 }
@@ -448,6 +460,48 @@ function arreter() {
   enCours.kill();
 }
 
+// Met la partie en veille : l'émulateur écrit son état, puis se ferme. En cas d'échec, le jeu reste ouvert et le menu revient.
+let veilleEnCours = false;
+async function veille() {
+  const enfant = enCours, s = partie?.veilleuse;
+  if (!enfant || !s || veilleEnCours) return { erreur: "Ce jeu ne peut pas être mis en veille." };
+  veilleEnCours = true;
+  try {
+    reprises.demander(s);
+    reprendre();
+    await attendre(500);
+    enfant.veille = true;
+    const demande = s.moteur === 'pcsx2' ? F.demanderFermeture(enfant.pid) : await F.touches(enfant.pid, s.moteur === 'rpcs3' ? [0x11, 0x53] : [0x11, 0x10, 0x78]);
+    for (let i = 0, avant = null; demande && i < 80 && enCours === enfant; i++) {
+      await attendre(250);
+      if (s.moteur === 'pcsx2') continue; // il se ferme de lui-même
+      const f = reprises.nouveau(s), t = f && f + R.trace(f);
+      if (t && t === avant) { enfant.arretDemande = true; enfant.kill(); await attendre(1500); break; }
+      avant = t;
+    }
+    if (enCours !== enfant || enfant.arretDemande) return { ok: true };
+    enfant.veille = false;
+    reprises.annuler(s);
+    return { erreur: "L'émulateur n'a pas pu garder la partie. Le jeu est toujours ouvert : sauvegarde dans le jeu, puis ferme-le.", pause: await pause() };
+  } finally { veilleEnCours = false; }
+}
+// Azahar n'a pas d'option de lancement pour cela : une fois le jeu affiché, on lui envoie son raccourci de chargement.
+async function rechargerAzahar(enfant, s) {
+  const journal = path.join(path.dirname(s.dossier), 'log', 'azahar_log.txt');
+  const chargee = () => { try { return fs.readFileSync(journal, 'utf8').includes('Begin load of slot 0'); } catch { return false; } };
+  let essais = 0;
+  for (let i = 0; i < 120 && enCours === enfant && essais < 3; i++) {
+    await attendre(500);
+    if (enPause || !F.titre(enfant.pid).includes(' | ')) continue;
+    await attendre(2000);
+    if (enPause || enCours !== enfant) continue;
+    essais++;
+    if (!await F.touches(enfant.pid, [0x11, 0x10, 0x79])) continue;
+    await attendre(1500);
+    if (chargee()) { s.chargee = true; await attendre(3000); if (enCours === enfant && s.pose) reprises.retirer(s); return; }
+  }
+}
+
 function poignees() {
   const sur = (canal, f) => ipcMain.handle(canal, (ev, ...a) => {
     if (ev.senderFrame?.url.split(/[?#]/)[0] !== pathToFileURL(PAGE).href) throw new Error('Origine refusée');
@@ -475,6 +529,8 @@ function poignees() {
   });
   sur('lancer', lancer);
   sur('arreter', arreter);
+  sur('veille', veille);
+  sur('reprises', () => reprises.liste(profil.id));
   sur('pause', pause);
   sur('reprendre', reprendre);
   sur('chercherJaquettes', chercherJaquettes);
