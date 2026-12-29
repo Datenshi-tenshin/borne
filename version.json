@@ -1,11 +1,10 @@
 {
- "version": "0.15.0",
- "sha256": "c2a4f435e31e2d7a228ef8099a0e20b6dbdef8aa09d287539fbfc52b1aaeb748",
+ "version": "0.16.0",
+ "sha256": "3b64b38eb69bf3d767e4a9111b415cbd3be83fe1e24435f8ddb7e234518b9ea2",
  "electron": "45.8.2",
  "notes": [
-  "Fonds animés plus légers, calculés par la carte graphique",
-  "Sons des menus et musique d'accueil",
-  "Sept couleurs de thème",
-  "Mise à jour en un bouton"
+  "Mise en veille : ferme un jeu PS2, PS3 ou 3DS et reprends-le exactement au même endroit",
+  "Les interrupteurs suivent la couleur du thème",
+  "Fondu des fonds d'écran plus doux"
  ]
 }
