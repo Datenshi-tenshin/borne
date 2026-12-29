@@ -44,21 +44,34 @@ function rythme() {
   // Le fond ne bouge que lorsqu'on le regarde : ni en jeu, ni sous une page web, ni quand Borne est derrière.
   const bouge = anime() && fenetreActive && ecran !== 'web' && (!enJeu || !!borne.demo);
   if (toileFond) toileFond.animer(bouge);
+  Sons.musique(profil() && fenetreActive && ecran !== 'web' && !enJeu && !borne.demo ? niveauMusique() * .8 : 0);
   const v = $('#decor .calque:last-child video');
   if (v) { if (bouge) v.play().catch(() => {}); else v.pause(); }
 }
 
+/* ---------- Ambiance ---------- */
+const bruit = nom => { if (profil()?.sons !== false && !borne.demo) Sons.jouer(nom); };
+const MUSIQUES = [[0, 'Coupée'], [.25, 'Douce'], [.5, 'Normale'], [1, 'Forte']];
+const niveauMusique = () => profil()?.musique ?? .5;
+// Teinte, saturation et couleur des boutons. Sans thème, les menus suivent le jeu ou le fond d'écran.
+const THEMES = { ocean: ['Océan', 205], emeraude: ['Émeraude', 155], or: ['Or', 42], rubis: ['Rubis', 350], rose: ['Rose', 322], violet: ['Violet', 268], noir: ['Noir', 222, 0] };
+function teinter(auto) {
+  const [, t = auto, s = 1] = THEMES[profil()?.theme] || [], r = document.documentElement.style, choisi = !!THEMES[profil()?.theme];
+  r.setProperty('--t', t); r.setProperty('--s', s);
+  r.setProperty('--accent', choisi && s ? `hsl(${t} 90% 80%)` : 'var(--encre)');
+}
+
 /* ---------- Décor et barre ---------- */
-let decorCle, toileFond = null;
+let decorCle, toileFond = null, nouvelle = null;
 // Un jeu montre toujours son propre fond ; partout ailleurs, c'est le fond d'écran du profil.
 function decor(j) {
   const f = j?.fond ? null : profil()?.fond;
   document.body.classList.toggle('fond-perso', !!f);
   const cle = f ? JSON.stringify(f) : j ? `${j.id}|${j.fond}` : 'neutre';
+  const t = f ? f.teinte ?? 222 : j ? sys(j.systeme).teinte : 222;
+  teinter(t);
   if (cle === decorCle) return;
   decorCle = cle;
-  const t = f ? f.teinte ?? 222 : j ? sys(j.systeme).teinte : 222;
-  document.documentElement.style.setProperty('--t', t);
   // Fondu : le nouveau décor recouvre l'ancien, retiré une fois l'animation finie.
   const calque = document.createElement('div');
   calque.className = 'calque';
@@ -66,8 +79,7 @@ function decor(j) {
   toileFond?.animer(false); toileFond = null;
   document.querySelectorAll('#decor video').forEach(v => v.pause());
   if (f?.type === 'anime' && Fonds.SCENES[f.scene]) {
-    calque.innerHTML = '<canvas width="1280" height="720"></canvas>';
-    toileFond = Fonds.lancer(calque.firstChild, f.scene, f.teinte ?? 222);
+    toileFond = Fonds.lancer(calque, f.scene, f.teinte ?? 222);
   } else if (f?.type === 'video') calque.innerHTML = `<video src="${esc(f.url)}" autoplay loop muted playsinline></video>`;
   else calque.innerHTML = f?.type === 'image' ? `<img src="${esc(f.url)}" alt="">` : j?.fond ? `<img src="${esc(j.fond)}" alt="" ${j.fondPetit ? 'class="petit"' : ''}>` : paysage(j || { titre: 'Borne', systeme: '' }, t, true);
   calque.classList.toggle('fixe', !!f);
@@ -180,11 +192,13 @@ const RUBRIQUES = {
   profils: ['Profils', ICONES.personne, () => option('gererProfil', 'Mon profil', 'Nom, image et couleur', profil()?.nom) + option('activite', 'Mes parties', 'Temps de jeu et dernières parties') + option('profils', 'Changer de profil', '', `${D.liste.length} sur ${PROFILS_MAX}`)],
   jeux: ['Jeux', ICONES.jeux, () => option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', '', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam') + option('ouvrirJeux', 'Ouvrir le dossier des jeux', etat.dossierJeux)
     + (etat.sources.length ? '<h3>Emplacements ajoutés</h3>' + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join('') : '')],
-  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
-  son: ['Son', ICONES.son, () => option('son', 'Volume du PC', 'Monter, baisser ou couper le son')],
+  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + option('theme', 'Couleur du thème', 'Menus, boutons et sélection', THEMES[profil()?.theme]?.[0] || 'Automatique') + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
+  son: ['Son', ICONES.son, () => option('son', 'Volume du PC', 'Monter, baisser ou couper le son') + interrupteur('sons', 'Sons des menus', 'Déplacements, validation et retour', profil()?.sons !== false) + option('musique', "Musique d'accueil", "S'arrête en jeu, sur le web et derrière une autre fenêtre", MUSIQUES.find(([v]) => v === niveauMusique())?.[1])],
   manette: ['Manette', ICONES.manette, () => option('luminosite', 'Luminosité de la manette', 'Barre lumineuse des manettes PlayStation', nomLumiere()) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)],
   emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? 'Prêt' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
   captures: ['Captures et navigateur', ICONES.photo, () => option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + option('effacer', 'Effacer les données du navigateur', 'Cookies, connexions et cache')],
+  maj: ['Mises à jour', ICONES.maj, () => option('maj', nouvelle?.nouvelle ? `Installer la version ${nouvelle.version}` : 'Chercher une mise à jour', nouvelle?.nouvelle ? 'Borne redémarre toute seule' : 'Borne regarde aussi à chaque ouverture', `Version ${etat.version || ''}`)
+    + (nouvelle?.nouvelle && nouvelle.notes.length ? `<h3>Nouveautés</h3>${nouvelle.notes.map(n => `<p>${esc(n)}</p>`).join('')}` : '')],
   marche: ['Démarrage et arrêt', ICONES.marche, () => (typeof etat.demarrage === 'boolean' ? interrupteur('demarrage', 'Ouvrir Borne avec Windows', 'Le PC démarre comme une console', etat.demarrage) : '') + option('quitter', 'Quitter ou éteindre', 'Quitter Borne ou éteindre le PC')],
 };
 function reglages() {
@@ -500,6 +514,34 @@ function reglagesImage(id) {
   ]);
 }
 
+/* ---------- Mises à jour ---------- */
+async function chercherMaj(demandee) {
+  if (nouvelle?.nouvelle && demandee) return installerMaj();
+  const r = await borne.maj().catch(e => ({ erreur: e.message }));
+  if (r.demo) return demandee && siDemo(r);
+  nouvelle = r;
+  if (r.nouvelle && !enJeu) avis(`La version ${r.version} de Borne est disponible : Réglages, Mises à jour.`);
+  else if (demandee) avis(r.erreur ? 'Impossible de chercher une mise à jour. Vérifie ta connexion à Internet.' : 'Borne est à jour');
+  if (ecran === 'reglages' && !pile.length) dessiner(true);
+}
+function installerMaj() {
+  if (nouvelle.complete) return message(`Version ${nouvelle.version}`, "Cette mise à jour change aussi le moteur de Borne : elle doit être installée à la main, depuis GitHub.");
+  if (enJeu) return avis('Ferme le jeu en cours avant de mettre Borne à jour.');
+  message(`Installer la version ${nouvelle.version} ?`, 'Borne se ferme et se rouvre toute seule. Tes jeux, profils et sauvegardes ne changent pas.', [['Annuler', () => {}], ['Installer', async () => {
+    avis('Installation en cours');
+    const r = await borne.installerMaj().catch(e => ({ erreur: e.message }));
+    if (r.erreur) message("La mise à jour n'est pas installée", r.erreur);
+  }]]);
+}
+
+/* ---------- Thème ---------- */
+function choisirTheme() {
+  const p = profil(), depart = p.theme;
+  const rond = (cls, fond) => `<span class="rond ${cls}" style="background:${fond}"></span>`;
+  menu('Couleur du thème', "Pour les menus, les boutons et la sélection. Les fonds ne changent pas.", [['', 'Automatique'], ...Object.entries(THEMES).map(([k, [n]]) => [k, n])].map(([k, n]) => [n, () => { if (k) p.theme = k; else delete p.theme; sauver(); dessiner(true); }, k ? '' : "Suit le jeu ou le fond d'écran", `<em>${(depart || '') === k ? 'Choisi' : ''}</em>`,
+    rond(k ? '' : 'auto', !k ? '' : k === 'noir' ? '#14161b' : `hsl(${THEMES[k][1]} 80% 62%)`)]));
+}
+
 /* ---------- Fond d'écran ---------- */
 const nomFond = () => { const f = profil()?.fond; return !f ? 'Par défaut' : f.type === 'anime' ? Fonds.SCENES[f.scene]?.nom ?? '' : f.type === 'video' ? 'Ma vidéo' : 'Mon image'; };
 function choisirFond() {
@@ -632,9 +674,10 @@ async function lancer(id) {
   }
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
+  bruit('lance'); rythme();
   const r = await borne.lancer(id, { luminosite: profil().luminosite, vibrations: profil().vibrations, image: profil().image?.[id] }).catch(e => ({ erreur: e.message }));
   if (!r.ok) {
-    enJeu = null;
+    enJeu = null; rythme();
     if (r.moteurManquant) return moteur(r.moteurManquant);
     if (r.externe) { const jo = profil().joues[id] ||= { secondes: 0 }; jo.dernier = Date.now(); sauver(); return; }
     return message('Le jeu n\'a pas démarré', r.erreur);
@@ -906,6 +949,9 @@ const ACTIONS = {
   luminosite: () => luminosite(), son: () => son(), gererProfil: () => gererProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },
+  sons: () => { const p = profil(); p.sons = p.sons === false; sauver(); dessiner(true); },
+  musique: () => menu("Musique d'accueil", '', MUSIQUES.map(([v, n]) => [n, () => { profil().musique = v; sauver(); dessiner(true); }, '', `<em>${v === niveauMusique() ? 'Choisi' : ''}</em>`])),
+  theme: () => choisirTheme(), maj: () => chercherMaj(true),
   vibrations: () => { const p = profil(); p.vibrations = p.vibrations === false; sauver(); dessiner(true); },
   fond: () => choisirFond(),
   jaquettes: () => { avis('Recherche des images'); chercherJaquettes(true); },
@@ -920,6 +966,7 @@ function ouvrirTuile() {
   else if (choisi === 'web') aller('web');
   else aller('biblio', choisi === 'biblio' ? 'tous' : choisi);
 }
+document.addEventListener('click', e => { if (e.target.closest('button')) bruit('valide'); }, true);
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tuile]');
   if (t) { if (t.dataset.tuile === choisi && !t.clicFocus) ouvrirTuile(); t.clicFocus = false; return; }
@@ -939,6 +986,11 @@ vue.addEventListener('focusin', e => {
 
 /* ---------- Déplacements ---------- */
 function deplacer(dx, dy) {
+  const d = document.activeElement;
+  viser(dx, dy);
+  if (document.activeElement !== d) bruit('bouge');
+}
+function viser(dx, dy) {
   const racine = pile.at(-1) || document;
   const actif = document.activeElement;
   let cibles = [...racine.querySelectorAll('button,input,a[href]')].filter(e => e.offsetParent && e !== actif);
@@ -977,7 +1029,7 @@ function onglet(n) {
   const v = ['accueil', 'biblio', 'web']; aller(v[(v.indexOf(ecran) + n + 3) % 3]);
 }
 const idActif = () => { const e = document.activeElement; return e?.dataset.id && jeu(e.dataset.id) ? e.dataset.id : ecran === 'accueil' && jeu(choisi) ? choisi : null; };
-function retour() { if (enPause && pile.length === 1 && pile[0] === ecranJeu) reprendre(); else if (pile.length) fermer(); else if (ecran === 'reglages' && document.activeElement?.closest('.choix')) vue.querySelector('.rubriques [aria-current]').focus(); else if (ecran !== 'accueil') aller('accueil'); else vue.querySelector('.choisie')?.focus(); }
+function retour() { if (ecran !== 'web' || pile.length) bruit('retour'); if (enPause && pile.length === 1 && pile[0] === ecranJeu) reprendre(); else if (pile.length) fermer(); else if (ecran === 'reglages' && document.activeElement?.closest('.choix')) vue.querySelector('.rubriques [aria-current]').focus(); else if (ecran !== 'accueil') aller('accueil'); else vue.querySelector('.choisie')?.focus(); }
 function menuJeu() { const id = idActif(); if (id) options(id); else if (ecran === 'accueil' && choisi?.startsWith('d:')) optionsDossier(choisi.slice(2)); }
 
 addEventListener('keydown', e => {
@@ -1041,6 +1093,6 @@ function lireManette(t) {
 const horloge = () => { const h = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); if ($('#heure').textContent !== h) $('#heure').textContent = h; };
 horloge(); setInterval(horloge, 5000);
 aller('accueil');
-eclairer(); chercherJaquettes();
+eclairer(); chercherJaquettes(); chercherMaj();
 if (!D.liste.length) creerProfil(); else if (D.liste.length > 1 && !borne.demo) quiJoue(true);
 })();

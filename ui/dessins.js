@@ -21,6 +21,7 @@ const ICONES = {
   ecran: trait('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/>'),
   manette: trait('<path d="M7 7h10c3 0 4 4 4.500 8 .3 3-2.500 3.500-4 1.500L16 15H8l-1.500 1.500c-1.500 2-4.300 1.500-4-1.500C3 11 4 7 7 7zM8 9.500v3M6.500 11h3M15.500 11h.01"/>'),
   puce: trait('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/>'),
+  maj: trait('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   dossier: trait('<path d="M3 6h6l2 3h10v10H3z"/>'),
   fermer: trait('<path d="m6 6 12 12M18 6 6 18"/>'),
 };

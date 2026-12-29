@@ -15,6 +15,7 @@ const image = require('./image');
 const { idTitre } = require('./n3ds');
 const { explorer } = require('./explorer');
 const C = require('./copies');
+const maj = require('./maj');
 
 // Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -452,7 +453,20 @@ function poignees() {
     if (ev.senderFrame?.url.split(/[?#]/)[0] !== pathToFileURL(PAGE).href) throw new Error('Origine refusée');
     return f(...a);
   });
-  sur('etat', () => { const profils = lire(PROFILS, null); suivreProfils(profils); return { ...analyser(), profils, principal: config.principal }; });
+  // Mises à jour : l'annonce est lue sur GitHub, puis Borne redémarre sur la nouvelle version.
+  const MAJ = path.join(RACINE, 'maj'), SOURCE_MAJ = process.env.BORNE_MAJ;
+  let annonce = null;
+  sur('maj', async () => { try { annonce = await maj.verifier(net.fetch, SOURCE_MAJ); return { ...annonce, actuelle: maj.VERSION }; } catch (e) { return { actuelle: maj.VERSION, erreur: e.message }; } });
+  sur('installerMaj', async () => {
+    if (enCours) return { erreur: 'Ferme le jeu en cours avant de mettre Borne à jour.' };
+    if (!annonce?.nouvelle || annonce.complete) return { erreur: "Cette mise à jour ne peut pas s'installer toute seule." };
+    try { await maj.installer(annonce, MAJ, net.fetch, SOURCE_MAJ); } catch (e) { return { erreur: `La mise à jour n'a pas pu être installée. (${e.message})` }; }
+    if (enCours) return { erreur: 'La mise à jour sera là au prochain démarrage de Borne.' };
+    await rangement;
+    app.relaunch(); app.quit();
+    return { ok: true };
+  });
+  sur('etat', () => { try { maj.reussie(MAJ); } catch { /* sans effet sur Borne */ } const profils = lire(PROFILS, null); suivreProfils(profils); return { ...analyser(), profils, principal: config.principal, version: maj.VERSION }; });
   sur('analyser', analyser);
   sur('profils', p => {
     if (!p || !Array.isArray(p.liste)) throw new Error('Profils invalides');
@@ -536,7 +550,7 @@ function creerFenetre() {
   win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 720, minHeight: 480, backgroundColor: '#0a0d14', title: 'Borne',
     icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: config.pleinEcran && !process.argv.includes('--fenetre'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), webviewTag: true, backgroundThrottling: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), webviewTag: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
   win.loadFile(PAGE);
   win.webContents.on('will-navigate', e => e.preventDefault());

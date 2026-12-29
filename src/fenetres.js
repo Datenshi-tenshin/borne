@@ -1,7 +1,7 @@
 // Met un jeu en pause (processus gelé) et gère le premier plan. Appels Win32 sous Windows, signaux ailleurs.
 let w = null;
 if (process.platform === 'win32') {
-  const koffi = require('koffi');
+  const koffi = require(require.resolve('koffi', { paths: [global.borneBase || __dirname] }));
   const user32 = koffi.load('user32.dll'), kernel32 = koffi.load('kernel32.dll'), ntdll = koffi.load('ntdll.dll');
   const RECT = koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
   const Parcours = koffi.proto('bool __stdcall Parcours(intptr hwnd, intptr param)');

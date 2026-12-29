@@ -25,6 +25,14 @@ Images des jeux : PS3 et 3DS lues dans le jeu, puis jaquettes cherchées par tit
 ## Fond d'écran
 Réglages, Écran et affichage, Fond d'écran : six fonds animés et leur couleur, une image, une vidéo (MP4, WebM, 500 Mo au plus) ou une capture. Chaque profil a le sien. Il s'affiche partout sauf sur un jeu, qui montre toujours son propre fond. L'animation s'arrête pendant un jeu et quand Borne n'est pas devant.
 
+## Ambiance et thèmes
+Réglages, Son : sons des menus et musique d'accueil, fabriqués par Borne. La musique s'arrête en jeu, sur le web et derrière une autre fenêtre.
+Réglages, Écran et affichage, Couleur du thème : sept couleurs, ou automatique.
+
+## Mises à jour
+Réglages, Mises à jour. Borne regarde à chaque ouverture la branche `maj` de ce dépôt, vérifie le fichier et redémarre dessus. Les mises à jour sont dans `Documents\Borne\maj` : supprimer ce dossier ramène la version d'origine. Une mise à jour qui ne démarre pas deux fois de suite est ignorée.
+`outils/publier.sh` prépare et envoie une version (sans changement du moteur Electron).
+
 ## Manette
 A valider, B retour, X favori, Y rechercher, Menu options, LB/RB changer d'onglet.
 Navigateur : stick gauche pour le curseur, stick droit pour défiler, A cliquer, Y écrire, X adresse, Menu quitter.
