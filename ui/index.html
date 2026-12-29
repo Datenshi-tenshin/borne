@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Borne, console rétro</title>
+<meta name="claude:search" content="Aperçu interactif d'une interface de console de salon pour émulateurs : rangée de jeux, bibliothèque par console, dossiers, profils et navigateur. On la pilote à la manette, au clavier ou à la souris. Grand décor plein écran qui change avec le jeu choisi, proche d'un menu de console moderne.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; media-src 'self' file:; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="decor" aria-hidden="true"></div>
+<div id="app">
+  <header>
+    <nav id="onglets" aria-label="Sections"></nav>
+    <button id="o-jeu" data-a="retourJeu" hidden></button>
+    <div class="outils">
+      <button id="o-cherche" data-a="chercher" aria-label="Rechercher"></button>
+      <button id="o-reglages" data-a="reglages" aria-label="Réglages"></button>
+      <button id="o-marche" data-a="alimentation" aria-label="Alimentation"></button>
+      <button id="o-profil" data-a="profils" aria-label="Changer de profil"></button>
+      <time id="heure"></time>
+    </div>
+  </header>
+  <main id="vue"></main>
+  <footer id="aide"></footer>
+</div>
+<div id="couche"></div>
+<div id="curseur" hidden></div>
+<div id="avis" role="status"></div>
+<div id="logo" aria-hidden="true"><img src="logo.svg" alt=""></div>
+<script src="dessins.js"></script>
+<script src="lumiere.js"></script>
+<script src="fonds.js"></script>
+<script src="reglagesjeu.js"></script>
+<script src="demo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

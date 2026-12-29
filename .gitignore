@@ -1,0 +1,7 @@
+node_modules/
+dist/
+apercu/
+*.zip
+*.asar
+*.log
+.env*

@@ -1,0 +1,583 @@
+const { app, net, nativeImage, BrowserWindow, desktopCapturer, screen, ipcMain, dialog, shell, session, Menu } = require('electron');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { pathToFileURL, fileURLToPath } = require('node:url');
+const B = require('./bibliotheque');
+const F = require('./fenetres');
+const { profilManette } = require('./rpcs3');
+const { idTrophees } = require('./ps3');
+const { trophees } = require('./trophees');
+const jaquettes = require('./jaquettes');
+const P = require('./profils');
+const image = require('./image');
+const { idTitre } = require('./n3ds');
+const { explorer } = require('./explorer');
+const C = require('./copies');
+
+// Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+
+const RACINE = process.env.BORNE_DOSSIER || path.join(app.getPath('documents'), 'Borne');
+const JEUX = path.join(RACINE, 'Jeux');
+const IMAGES = path.join(RACINE, 'Images');
+const FONDS = path.join(RACINE, 'Fonds');
+const ASSOCIEES = path.join(RACINE, 'images.json');
+const DECORS = path.join(RACINE, 'fonds-jeux.json');
+const CAPTURES = path.join(RACINE, 'Captures');
+const MOTEURS = path.join(RACINE, 'Emulateurs');
+const CACHE = path.join(RACINE, '.cache');
+const CONFIG = path.join(RACINE, 'config.json');
+const PROFILS = path.join(RACINE, 'profils.json');
+const SAUVEGARDES = path.join(RACINE, 'Sauvegardes');
+const PAGE = path.join(__dirname, '..', 'ui', 'index.html');
+if (process.env.BORNE_DOSSIER) app.setPath('userData', path.join(RACINE, '.navigateur'));
+
+// Réglages imposés à RetroArch le temps d'une partie, sans toucher à sa propre configuration.
+const RETROARCH_CFG = `video_fullscreen = "true"
+input_quit_gamepad_combo = "4"
+input_menu_toggle_gamepad_combo = "2"
+confirm_quit = "false"
+quit_press_twice = "false"
+config_save_on_exit = "false"
+`;
+
+let images = {}, decors = {}, recherche = null;
+let profil = { id: null, nom: '' };
+const echange = P.creer(path.join(RACINE, 'sauvegardes-en-place.json'), app.getPath('documents'));
+const copies = C.creer(path.join(SAUVEGARDES, 'copies'));
+let win, enCours = null, enPause = false, partie = null, derniereImage = null, jeux = [], systemes = [], config;
+
+function lire(fichier, defaut) {
+  let texte;
+  try { texte = fs.readFileSync(fichier, 'utf8'); } catch { return defaut; }
+  try { return { ...defaut, ...JSON.parse(texte) }; } catch {
+    // Fichier abîmé (édité à la main) : on le garde de côté au lieu de l'écraser.
+    fs.copyFileSync(fichier, `${fichier}.abime`);
+    return defaut;
+  }
+}
+function ecrire(fichier, objet) {
+  fs.writeFileSync(`${fichier}.tmp`, JSON.stringify(objet, null, 2));
+  fs.renameSync(`${fichier}.tmp`, fichier);
+}
+
+function preparer() {
+  for (const s of B.SYSTEMES) fs.mkdirSync(path.join(JEUX, s.id), { recursive: true });
+  fs.mkdirSync(MOTEURS, { recursive: true });
+  fs.mkdirSync(CACHE, { recursive: true });
+  config = lire(CONFIG, { sources: [], moteurs: {}, pleinEcran: true });
+  if (!fs.existsSync(CONFIG)) ecrire(CONFIG, config);
+  images = lire(ASSOCIEES, {});
+  decors = lire(DECORS, {});
+  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG);
+}
+
+function analyser() {
+  jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE);
+  jeux.forEach(habiller);
+  systemes = B.etatMoteurs({ dossierMoteurs: MOTEURS, choix: config.moteurs });
+  return { jeux, systemes, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
+}
+
+// Le premier profil garde les sauvegardes, captures et connexions qui existaient avant les autres.
+function suivreProfils(p) {
+  const actif = p?.liste?.find(x => x.id === p.actif);
+  profil = { id: P.valide(actif?.id) ? actif.id : null, nom: String(actif?.nom || '') };
+  if (!config.principal && p?.liste?.[0]) { config.principal = p.liste[0].id; ecrire(CONFIG, config); }
+}
+const autre = p => !!p.id && p.id !== config.principal;
+const partitionDe = p => `persist:navigateur${autre(p) ? `-${p.id}` : ''}`;
+const capturesDe = p => autre(p) ? path.join(CAPTURES, p.id) : CAPTURES;
+// Windows peut garder un fichier ouvert un instant après la fermeture d'un émulateur.
+let rangement = Promise.resolve();
+function rendreSauvegardes() {
+  try { image.rendre(RACINE); } catch (e) { console.warn('Réglages Azahar :', e.message); }
+  rangement = (async () => {
+    for (let i = 0; i < 12; i++) {
+      try { return echange.rendre(); } catch { await attendre(300); }
+    }
+  })();
+  return rangement;
+}
+
+function envoyer(canal, donnees) { if (win && !win.isDestroyed()) win.webContents.send(canal, donnees); }
+
+/* ---------- Images des jeux ---------- */
+// Ordre : image choisie par la personne, image du jeu ou de son dossier, jaquette trouvée en ligne, petite icône du jeu.
+function habiller(j) {
+  if (!('origine' in j)) j.origine = j.image;
+  const i = images[j.id], f = i?.fichier && path.join(IMAGES, i.fichier);
+  const trouvee = f && fs.existsSync(f) ? `${pathToFileURL(f).href}?${i.date}` : null;
+  j.choisie = !!(trouvee && i.choisie);
+  j.image = (j.choisie && trouvee) || j.origine || trouvee || j.icone || null;
+  j.pochette = !!trouvee && j.image === trouvee;
+  // Fond : celui choisi par la personne, celui du jeu, celui trouvé en ligne.
+  if (!('fondOrigine' in j)) j.fondOrigine = j.fond || null;
+  const d = decors[j.id], fd = d?.fichier && path.join(IMAGES, d.fichier), enLigne = fd && fs.existsSync(fd) ? `${pathToFileURL(fd).href}?${d.date}` : null;
+  j.fondChoisi = !!(enLigne && d.choisie);
+  j.fond = (j.fondChoisi && enLigne) || j.fondOrigine || enLigne;
+  j.fondPetit = j.fond === enLigne && !!d?.petit;
+  return j;
+}
+function associer(j, octets, ext, choisie) {
+  fs.mkdirSync(IMAGES, { recursive: true });
+  const fichier = `${crypto.createHash('sha1').update(j.id).digest('hex').slice(0, 20)}${choisie ? '-choisie' : ''}.${ext}`;
+  fs.writeFileSync(path.join(IMAGES, fichier), octets);
+  images[j.id] = { fichier, choisie, date: Date.now() };
+  ecrire(ASSOCIEES, images);
+  return vueImage(habiller(j));
+}
+const vueImage = j => ({ id: j.id, image: j.image, pochette: j.pochette, choisie: j.choisie, fond: j.fond, fondPetit: j.fondPetit, fondChoisi: j.fondChoisi });
+function associerFond(j, octets, ext, choisie) {
+  fs.mkdirSync(IMAGES, { recursive: true });
+  const fichier = `${crypto.createHash('sha1').update(j.id).digest('hex').slice(0, 20)}-fond${choisie ? '-choisi' : ''}.${ext}`;
+  fs.writeFileSync(path.join(IMAGES, fichier), octets);
+  decors[j.id] = { fichier, choisie, date: Date.now(), petit: nativeImage.createFromBuffer(octets).getSize().width < 900 && !['webp', 'gif'].includes(ext) };
+  ecrire(DECORS, decors);
+  return vueImage(habiller(j));
+}
+async function fondJeu(id, source, chemin) {
+  const j = jeux.find(x => x.id === id);
+  if (!j) return null;
+  if (source === 'origine') {
+    if (decors[id]?.fichier) fs.rmSync(path.join(IMAGES, decors[id].fichier), { force: true });
+    delete decors[id];
+    ecrire(DECORS, decors);
+    return vueImage(habiller(j));
+  }
+  const r = source === 'fichier' ? await choisirFichierImage(`Fond de ${j.titre}`, chemin) : { f: fichierMontre(source) };
+  if (!r?.f) return r?.erreur ? r : null;
+  return associerFond(j, fs.readFileSync(r.f), path.extname(r.f).slice(1).toLowerCase(), true);
+}
+
+// Un jeu après l'autre, sans bloquer l'interface. Un jeu introuvable n'est redemandé qu'une semaine plus tard.
+function chercherJaquettes(tout) {
+  recherche ??= (async () => {
+    let trouvees = 0, panne = null;
+    for (const j of jeux) {
+      if (j.origine || j.pochette || !jaquettes.DEPOTS[j.systeme]) continue;
+      if (!tout && images[j.id]?.absente > Date.now() - 7 * 864e5) continue;
+      try {
+        const r = await jaquettes.chercher(j, CACHE, net.fetch);
+        if (r) {
+          const image = nativeImage.createFromBuffer(r.octets), petite = image.getSize().height > 700 ? image.resize({ height: 700, quality: 'best' }) : image;
+          if (petite.isEmpty()) continue;
+          envoyer('jaquette', associer(jeux.find(x => x.id === j.id) || j, petite.toPNG(), 'png', false));
+          trouvees++;
+        } else { images[j.id] = { absente: Date.now() }; ecrire(ASSOCIEES, images); }
+      } catch (e) { panne = e.message; break; }
+    }
+    for (const j of jeux) {
+      if (j.fond || (!tout && decors[j.id]?.absente > Date.now() - 7 * 864e5)) continue;
+      try {
+        const r = await jaquettes.fond(j, CACHE, net.fetch);
+        if (r) { envoyer('jaquette', associerFond(jeux.find(x => x.id === j.id) || j, r.octets, r.ext, false)); trouvees++; } else { decors[j.id] = { absente: Date.now() }; ecrire(DECORS, decors); }
+      } catch (e) { panne = e.message; break; }
+    }
+    return { trouvees, panne, manquantes: jeux.filter(j => !j.image).length };
+  })().finally(() => { recherche = null; });
+  return recherche;
+}
+
+const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp' };
+const typeImage = f => TYPES[path.extname(f).slice(1).toLowerCase()];
+// Le fond choisi est copié : il reste même si l'original est déplacé ou supprimé.
+const VIDEOS = ['mp4', 'webm', 'm4v'];
+async function choisirFond(source, chemin) {
+  let f;
+  if (chemin) f = chemin;
+  else if (source === 'fichier') {
+    const r = await dialog.showOpenDialog(win, { title: "Fond d'écran", properties: ['openFile'], filters: [{ name: 'Images et vidéos', extensions: [...Object.keys(TYPES), ...VIDEOS] }] });
+    f = !r.canceled && r.filePaths[0];
+  } else f = fichierMontre(source);
+  if (!f) return null;
+  const ext = path.extname(f).slice(1).toLowerCase(), video = VIDEOS.includes(ext);
+  if (!video && !TYPES[ext]) return { erreur: "Ce type de fichier ne peut pas servir de fond d'écran." };
+  if (fs.statSync(f).size > (video ? 500 : 60) << 20) return { erreur: `Ce fichier est trop lourd (${video ? 500 : 60} Mo au maximum).` };
+  fs.mkdirSync(FONDS, { recursive: true });
+  const copie = path.join(FONDS, `${Date.now().toString(36)}.${ext}`);
+  await fs.promises.copyFile(f, copie);
+  return { type: video ? 'video' : 'image', url: pathToFileURL(copie).href };
+}
+// Au démarrage, efface les copies qu'aucun profil n'utilise plus.
+function rangerFonds() {
+  let noms, utilises;
+  try { noms = fs.readdirSync(FONDS); utilises = fs.readFileSync(PROFILS, 'utf8'); JSON.parse(utilises); } catch { return; }
+  for (const n of noms) if (/^[a-z0-9]+\.[a-z0-9]+$/.test(n) && !utilises.includes(n)) fs.rmSync(path.join(FONDS, n), { force: true });
+}
+async function choisirFichierImage(titre, chemin) {
+  const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, { title: titre, properties: ['openFile'], filters: [{ name: 'Images', extensions: Object.keys(TYPES) }] });
+  const f = !r.canceled && r.filePaths[0];
+  if (!f || !typeImage(f)) return null;
+  if (fs.statSync(f).size > 30 << 20) return { erreur: 'Cette image est trop lourde (30 Mo au maximum).' };
+  return { f };
+}
+const enDonnees = f => ({ donnees: `data:${typeImage(f)};base64,${fs.readFileSync(f).toString('base64')}` });
+// Seules les images déjà montrées par Borne peuvent être relues : captures et images des jeux.
+function fichierMontre(url) {
+  if (![...captures().map(c => c.url), ...jeux.flatMap(j => [j.image, j.fond])].includes(url)) return null;
+  return fileURLToPath(url.split('?')[0]);
+}
+async function imageJeu(id, source, chemin) {
+  const j = jeux.find(x => x.id === id);
+  if (!j) return null;
+  if (source === 'origine') {
+    const i = images[id];
+    if (i?.fichier) fs.rmSync(path.join(IMAGES, i.fichier), { force: true });
+    delete images[id];
+    ecrire(ASSOCIEES, images);
+    return vueImage(habiller(j));
+  }
+  const r = source === 'fichier' ? await choisirFichierImage(`Image de ${j.titre}`, chemin) : { f: fichierMontre(source) };
+  if (!r?.f) return r?.erreur ? r : null;
+  return associer(j, fs.readFileSync(r.f), path.extname(r.f).slice(1).toLowerCase(), true);
+}
+
+function dossiersRetroArch(p) {
+  return [['savefile', 'saves'], ['savestate', 'states']].map(([cle, nom]) => {
+    const d = path.join(SAUVEGARDES, p.id, 'retroarch', nom);
+    fs.mkdirSync(d, { recursive: true });
+    return `${cle}_directory = "${d}"\n`;
+  }).join('');
+}
+const racineSauvegardes = (moteur, utilisateur) => P.racineSauvegardes(moteur.id, moteur.exe, app.getPath('documents'), {
+  utilisateur, autres: Object.values(config.utilisateursPS3 || {}), retroarch: autre(profil) ? path.join(SAUVEGARDES, profil.id, 'retroarch', 'saves') : null,
+});
+// Remet une copie en place, avec les sauvegardes du profil en cours le temps de l'opération.
+async function remettre(id, copie) {
+  if (enCours) return { erreur: 'Ferme le jeu en cours avant de revenir en arrière.' };
+  await rangement;
+  const jeu = jeux.find(j => j.id === id), moteur = jeu && systemes.find(s => s.id === jeu.systeme).pret;
+  if (!moteur?.exe) return { erreur: "L'émulateur de ce jeu est introuvable." };
+  try {
+    echange.rendre();
+    if (autre(profil)) echange.prendre(moteur.id, moteur.exe, profil.id);
+    copies.remettre(racineSauvegardes(moteur, config.utilisateursPS3?.[profil.id]), profil.id, id, copie);
+    return { ok: true };
+  } catch (e) {
+    return { erreur: `La sauvegarde n'a pas pu être remise. Ferme ${moteur.nom} s'il est ouvert, puis réessaie. (${e.code || e.message})` };
+  } finally { await rendreSauvegardes(); }
+}
+async function lancer(id, manette = {}) {
+  await rangement;
+  if (enCours) return { erreur: 'Un jeu est déjà en cours.' };
+  const jeu = jeux.find(j => j.id === id);
+  if (!jeu || !fs.existsSync(jeu.id)) return { erreur: 'Ce fichier est introuvable. Relance une analyse de la bibliothèque.' };
+  const moteur = systemes.find(s => s.id === jeu.systeme).pret;
+  if (!moteur) return { moteurManquant: jeu.systeme };
+  if (moteur.type === 'systeme') {
+    const erreur = await shell.openPath(jeu.id);
+    return erreur ? { erreur } : { externe: true };
+  }
+  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
+  const [exe, args] = B.commande(moteur, jeu.id, path.join(RACINE, 'retroarch-borne.cfg'));
+  if (moteur.id === 'rpcs3') {
+    try {
+      const profil = profilManette(exe, jeu.serie, manette);
+      if (profil) args.unshift('--input-config', profil);
+    } catch { /* RPCS3 garde alors son propre profil */ }
+  }
+  try {
+    if (moteur.id === 'azahar' && !jeu.idTitre) jeu.idTitre = idTitre(jeu.id);
+    args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE));
+  } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
+  let utilisateur = null, suivi = null;
+  try {
+    echange.rendre();
+    if (autre(profil)) {
+      if (moteur.id === 'rpcs3') {
+        config.utilisateursPS3 ||= {};
+        utilisateur = P.utilisateurPS3(exe, profil, config.utilisateursPS3);
+        if (config.utilisateursPS3[profil.id] !== utilisateur) { config.utilisateursPS3[profil.id] = utilisateur; ecrire(CONFIG, config); }
+        args.unshift('--user-id', utilisateur);
+      }
+      echange.prendre(moteur.id, exe, profil.id);
+    }
+  } catch (e) {
+    return { erreur: `Les sauvegardes de ${moteur.nom} sont utilisées par un autre programme. Ferme ${moteur.nom} s'il est ouvert, puis réessaie. (${e.code || e.message})` };
+  }
+  try {
+    const racine = racineSauvegardes(moteur, utilisateur);
+    if (racine) suivi = copies.avant(moteur.id, racine, profil.id, jeu.id);
+  } catch { /* copie impossible : le jeu reste jouable */ }
+  const journal = fs.openSync(path.join(RACINE, 'dernier-lancement.log'), 'w');
+  fs.writeSync(journal, `${exe} ${args.map(a => JSON.stringify(a)).join(' ')}\n\n`);
+  const debut = Date.now();
+  const enfant = spawn(exe, args, { cwd: path.dirname(exe), stdio: ['ignore', journal, journal] });
+  enCours = enfant;
+  partie = { jeu, exe, utilisateur, suivi, profil, debut, pauses: 0, pauseDepuis: 0 };
+  let fini = false;
+  const terminer = erreur => {
+    if (fini) return;
+    fini = true;
+    enCours = null;
+    const secondes = tempsJoue();
+    enPause = false;
+    partie = derniereImage = null;
+    fs.closeSync(journal);
+    if (suivi) try { copies.apres(suivi, secondes); } catch (e) { console.warn('Copie des sauvegardes :', e.message); }
+    rendreSauvegardes();
+    if (win && !win.isDestroyed()) { win.setAlwaysOnTop(false); win.show(); win.focus(); }
+    envoyer('fin', { id, secondes, erreur });
+  };
+  enfant.once('error', e => terminer(`${moteur.nom} n'a pas pu démarrer : ${e.message}`));
+  enfant.once('exit', (code, signal) => {
+    if (enfant.arretDemande || (!code && !signal)) return terminer(null);
+    const tot = Date.now() - debut < 10000;
+    // Certains émulateurs rendent un code non nul en quittant normalement : on n'alerte qu'au démarrage ou sur un plantage.
+    terminer(tot || signal ? `${moteur.nom} s'est arrêté ${tot ? 'aussitôt' : 'brutalement'} (${signal || `code ${code}`}). Le détail est dans dernier-lancement.log, dans le dossier Borne.` : null);
+  });
+  return { ok: true, moteur: moteur.nom, retroarch: moteur.type === 'core' };
+}
+
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+// Temps de jeu réel, pauses déduites.
+function tempsJoue() {
+  if (!partie) return 0;
+  const enPauseDepuis = partie.pauseDepuis ? Date.now() - partie.pauseDepuis : 0;
+  return Math.max(0, Math.round((Date.now() - partie.debut - partie.pauses - enPauseDepuis) / 1000));
+}
+
+// Dernière image du jeu : affichée derrière le menu pause, et enregistrée si la personne le demande.
+async function photographier() {
+  const ecran = screen.getDisplayMatching(win.getBounds());
+  const thumbnailSize = { width: Math.round(ecran.size.width * ecran.scaleFactor), height: Math.round(ecran.size.height * ecran.scaleFactor) };
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize });
+  const s = sources.find(x => x.display_id === String(ecran.id)) || sources[0];
+  return s && !s.thumbnail.isEmpty() ? s.thumbnail : null;
+}
+
+function lireTrophees() {
+  if (partie.jeu.systeme !== 'ps3') return null;
+  try { return trophees(partie.exe, idTrophees(partie.jeu.id), u => partie.utilisateur ? u === partie.utilisateur : !Object.values(config.utilisateursPS3 || {}).includes(u)); } catch { return null; }
+}
+
+function captures() {
+  let noms;
+  const ici = capturesDe(profil);
+  try { noms = fs.readdirSync(ici).filter(n => n.endsWith('.png')); } catch { return []; }
+  return noms.map(nom => ({ nom: nom.slice(0, -4), date: fs.statSync(path.join(ici, nom)).mtimeMs, url: pathToFileURL(path.join(ici, nom)).href }))
+    .sort((a, b) => b.date - a.date).slice(0, 60);
+}
+function enregistrerCapture() {
+  if (!derniereImage || !partie) return null;
+  const ici = capturesDe(partie.profil);
+  fs.mkdirSync(ici, { recursive: true });
+  const d = new Date(), n = x => String(x).padStart(2, '0');
+  const titre = partie.jeu.titre.replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim().slice(0, 80);
+  fs.writeFileSync(path.join(ici, `${titre} ${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())} ${n(d.getHours())}.${n(d.getMinutes())}.${n(d.getSeconds())}.png`), derniereImage.toPNG());
+  return captures();
+}
+
+async function pause() {
+  if (!enCours || enPause) return null;
+  const jeuEnCours = enCours;
+  enPause = true;
+  derniereImage = await Promise.race([photographier().catch(() => null), attendre(900).then(() => null)]);
+  if (enCours !== jeuEnCours) return null;
+  win.setAlwaysOnTop(true, 'screen-saver');
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.moveTop();
+  if (process.platform === 'win32') F.premierPlan(win.getNativeWindowHandle().readBigInt64LE());
+  win.focus();
+  // Le jeu a le temps de voir qu'il n'est plus au premier plan avant d'être gelé.
+  await attendre(150);
+  if (enCours !== jeuEnCours || !enPause) return null;
+  const gele = F.geler(jeuEnCours.pid);
+  if (gele) partie.pauseDepuis = Date.now();
+  const image = derniereImage && `data:image/jpeg;base64,${derniereImage.resize({ width: 1280 }).toJPEG(75).toString('base64')}`;
+  return { image, gele, secondes: tempsJoue(), trophees: lireTrophees() };
+}
+
+// Bouton PS hors d'une partie : Borne passe devant la fenêtre en cours, qui continue de tourner.
+let dAvant = null;
+function devant() {
+  if (!win.isFocused()) dAvant = { hwnd: F.fenetreDevant(), reduite: win.isMinimized() };
+  if (win.isMinimized()) win.restore();
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.show();
+  win.moveTop();
+  if (process.platform === 'win32') F.premierPlan(win.getNativeWindowHandle().readBigInt64LE());
+  win.focus();
+  if (!enPause) win.setAlwaysOnTop(false);
+}
+// Rend la main à la fenêtre qui était devant.
+function derriere() {
+  const a = dAvant;
+  dAvant = null;
+  if (!a || enCours) return;
+  if (a.reduite) win.minimize();
+  F.premierPlan(a.hwnd);
+  if (process.platform !== 'win32' && !a.reduite) win.blur();
+}
+
+function reprendre() {
+  if (!enCours) return;
+  if (enPause) F.degeler(enCours.pid);
+  enPause = false;
+  if (partie.pauseDepuis) { partie.pauses += Date.now() - partie.pauseDepuis; partie.pauseDepuis = 0; }
+  win.setAlwaysOnTop(false);
+  F.ramenerJeu(enCours.pid);
+  if (process.platform !== 'win32') win.blur();
+}
+
+// Ferme le jeu avant de partir, pour ne pas le laisser tourner sans Borne.
+async function quitter() {
+  arreter();
+  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  await rangement;
+  app.quit();
+}
+async function eteindre() {
+  if (process.platform !== 'win32') return;
+  arreter();
+  for (let i = 0; enCours && i < 30; i++) await attendre(100);
+  await rangement;
+  spawn('shutdown.exe', ['/s', '/t', '0'], { detached: true, stdio: 'ignore' }).unref();
+}
+
+function arreter() {
+  if (!enCours) return;
+  enCours.arretDemande = true;
+  if (enPause) F.degeler(enCours.pid);
+  enCours.kill();
+}
+
+function poignees() {
+  const sur = (canal, f) => ipcMain.handle(canal, (ev, ...a) => {
+    if (ev.senderFrame?.url.split(/[?#]/)[0] !== pathToFileURL(PAGE).href) throw new Error('Origine refusée');
+    return f(...a);
+  });
+  sur('etat', () => { const profils = lire(PROFILS, null); suivreProfils(profils); return { ...analyser(), profils, principal: config.principal }; });
+  sur('analyser', analyser);
+  sur('profils', p => {
+    if (!p || !Array.isArray(p.liste)) throw new Error('Profils invalides');
+    ecrire(PROFILS, p);
+    suivreProfils(p);
+  });
+  sur('lancer', lancer);
+  sur('arreter', arreter);
+  sur('pause', pause);
+  sur('reprendre', reprendre);
+  sur('chercherJaquettes', chercherJaquettes);
+  sur('imageJeu', imageJeu);
+  sur('fondJeu', fondJeu);
+  sur('choisirPhoto', async chemin => { const r = await choisirFichierImage('Photo du profil', chemin); return r?.f ? enDonnees(r.f) : r; });
+  sur('choisirFond', choisirFond);
+  sur('lirePhoto', url => { const f = fichierMontre(url); return f ? enDonnees(f) : null; });
+  sur('devant', devant);
+  sur('derriere', derriere);
+  sur('ouvrirJeux', systeme => {
+    const s = B.SYSTEMES.find(x => x.id === systeme);
+    return shell.openPath(s ? path.join(JEUX, s.id) : JEUX);
+  });
+  sur('montrer', id => { if (jeux.some(j => j.id === id)) shell.showItemInFolder(id); });
+  // Les jeux restent où ils sont : on retient seulement leur emplacement.
+  sur('ajouterJeux', async (systeme, mode, chemin) => {
+    const s = B.SYSTEMES.find(x => x.id === systeme);
+    if (!s) return null;
+    const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, mode === 'dossier'
+      ? { title: `Dossier de jeux ${s.nom}`, properties: ['openDirectory'] }
+      : { title: `Jeux ${s.nom}`, properties: ['openFile', 'multiSelections'], filters: [{ name: `Jeux ${s.nom}`, extensions: s.ext }] });
+    if (r.canceled) return null;
+    for (const chemin of r.filePaths) if (!config.sources.some(x => x.chemin === chemin)) config.sources.push({ chemin, systeme: s.id });
+    ecrire(CONFIG, config);
+    const avant = new Set(jeux.map(j => j.id));
+    const etat = analyser();
+    return { ...etat, ajoutes: etat.jeux.filter(j => !avant.has(j.id)).length };
+  });
+  sur('retirerSource', chemin => {
+    config.sources = config.sources.filter(s => s.chemin !== chemin);
+    ecrire(CONFIG, config);
+    return analyser();
+  });
+  sur('ouvrirSite', id => { if (Object.hasOwn(B.APPS, id)) return shell.openExternal(B.APPS[id].site); });
+  sur('choisirMoteur', async (id, chemin) => {
+    if (!Object.hasOwn(B.APPS, id)) return null;
+    const filters = process.platform === 'win32' ? [{ name: 'Programme', extensions: ['exe'] }] : [];
+    const r = chemin ? { filePaths: [chemin] } : await dialog.showOpenDialog(win, { title: `Où se trouve ${B.APPS[id].nom} ?`, properties: ['openFile'], filters });
+    if (r.canceled) return null;
+    config.moteurs[id] = r.filePaths[0];
+    ecrire(CONFIG, config);
+    return analyser();
+  });
+  sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); win.setFullScreen(!!v); });
+  sur('effacerNavigation', async () => {
+    const s = session.fromPartition(partitionDe(profil));
+    await s.clearStorageData();
+    await s.clearCache();
+  });
+  sur('quitter', quitter);
+  sur('eteindre', eteindre);
+  sur('copies', id => copies.liste(profil.id, id).map(({ id: n, genre, secondes }) => ({ id: n, genre, secondes })));
+  sur('remettre', remettre);
+  sur('explorer', (dossier, genre, systeme) => explorer(dossier, {
+    jeux: B.SYSTEMES.find(s => s.id === systeme)?.ext, programme: process.platform === 'win32' ? ['exe'] : [''], image: Object.keys(TYPES), fond: [...Object.keys(TYPES), ...VIDEOS],
+  }[genre] || [], [['Téléchargements', 'downloads'], ['Documents', 'documents'], ['Images', 'pictures'], ['Vidéos', 'videos'], ['Bureau', 'desktop']].map(([nom, d]) => ({ nom, chemin: app.getPath(d) })).filter(d => fs.existsSync(d.chemin))));
+  // Ouvrir Borne avec Windows. Sans argument : dit seulement si c'est activé.
+  sur('demarrage', v => {
+    if (process.platform !== 'win32') return null;
+    if (typeof v === 'boolean') app.setLoginItemSettings({ openAtLogin: v, path: process.execPath });
+    return app.getLoginItemSettings({ path: process.execPath }).openAtLogin;
+  });
+  sur('volume', sens => F.volume(sens));
+  sur('captures', captures);
+  sur('enregistrerCapture', enregistrerCapture);
+  sur('ouvrirCaptures', () => { const d = capturesDe(profil); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
+  // Hors du menu pause, Borne n'a plus besoin de rester au-dessus de tout (Explorateur, fenêtres de choix).
+  sur('auDessus', v => win.setAlwaysOnTop(!!v && enPause, 'screen-saver'));
+}
+
+function creerFenetre() {
+  win = new BrowserWindow({
+    width: 1280, height: 720, minWidth: 720, minHeight: 480, backgroundColor: '#0a0d14', title: 'Borne',
+    icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: config.pleinEcran && !process.argv.includes('--fenetre'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), webviewTag: true, backgroundThrottling: false },
+  });
+  win.loadFile(PAGE);
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('focus', () => envoyer('focus', true));
+  win.on('blur', () => envoyer('focus', false));
+}
+
+const estWeb = u => /^https?:\/\//i.test(u);
+app.on('web-contents-created', (_, wc) => {
+  wc.on('will-attach-webview', (e, prefs, params) => {
+    delete prefs.preload;
+    prefs.nodeIntegration = false;
+    prefs.contextIsolation = true;
+    prefs.sandbox = true;
+    if (!estWeb(params.src) || params.partition !== partitionDe(profil)) return e.preventDefault();
+    session.fromPartition(params.partition).setPermissionRequestHandler((_, permission, repondre) => repondre(permission === 'fullscreen'));
+  });
+  if (wc.getType() !== 'webview') return;
+  // Les nouvelles fenêtres s'ouvrent dans le même navigateur ; seul le web y est autorisé.
+  wc.setWindowOpenHandler(({ url }) => { if (estWeb(url)) wc.loadURL(url).catch(() => {}); return { action: 'deny' }; });
+  wc.on('will-navigate', e => { if (!estWeb(e.url)) e.preventDefault(); });
+  wc.on('before-input-event', (e, i) => {
+    if (i.type === 'keyDown' && (i.key === 'F10' || (i.control && i.key.toLowerCase() === 'l'))) { e.preventDefault(); envoyer('navigateur', i.key === 'F10' ? 'fermer' : 'adresse'); }
+  });
+});
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    preparer();
+    rangerFonds();
+    rendreSauvegardes();
+    // Lumière des manettes : seule la page de Borne peut leur écrire, et seulement à celles de Sony.
+    session.defaultSession.setDevicePermissionHandler(d => d.deviceType === 'hid' && d.device.vendorId === 0x054c && d.origin.startsWith('file:'));
+    poignees();
+    creerFenetre();
+  });
+  // Ne jamais laisser un jeu gelé derrière soi.
+  app.on('before-quit', () => { if (enCours && enPause) F.degeler(enCours.pid); });
+  app.on('window-all-closed', () => app.quit());
+}

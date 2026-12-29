@@ -1,0 +1,158 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const B = require('../src/bibliotheque');
+
+function arbre(fichiers) {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'borne-'));
+  for (const [f, c] of Object.entries(fichiers)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), c); }
+  return d;
+}
+test('titres lisibles', () => {
+  assert.equal(B.titre('Phare_Perdu (Europe) [!]'), 'Phare Perdu');
+  assert.equal(B.titre('Quest, The (USA)'), 'The Quest');
+  assert.equal(B.titre('Saga (France) (Disc 2)'), 'Saga (disque 2)');
+});
+test('pistes, disques et jaquettes regroupés', () => {
+  const d = arbre({
+    'psx/A.cue': 'FILE "A (Track 1).bin" BINARY\n', 'psx/A (Track 1).bin': '', 'psx/A.png': '',
+    'ps1/B/B.m3u': 'B1.cue\nB2.cue\n', 'ps1/B/B1.cue': 'FILE B1.bin BINARY', 'ps1/B/B1.bin': '', 'ps1/B/B2.cue': '', 'ps1/seul.bin': '',
+    'ps3/Mon jeu/PS3_GAME/USRDIR/EBOOT.BIN': '', 'nes/lisezmoi.txt': '', 'inconnu/x.iso': '',
+  });
+  const j = B.scanner([{ chemin: d }, { chemin: path.join(d, 'absent') }]);
+  assert.deepEqual(j.map(x => `${x.systeme}:${x.titre}`).sort(), ['ps1:A', 'ps1:B', 'ps1:seul', 'ps3:Mon jeu']);
+  assert.match(j.find(x => x.titre === 'A').image, /^file:.*A\.png$/);
+});
+test('commande : le chemin du jeu reste un seul argument', () => {
+  const [, a] = B.commande({ type: 'app', id: 'pcsx2', exe: 'x' }, "/j/L'été $& (1).iso");
+  assert.equal(a.at(-1), "/j/L'été $& (1).iso");
+});
+test('moteur manquant : un conseil est donné', () => {
+  const s = B.etatMoteurs({ dossierMoteurs: '/absent' }).find(x => x.id === 'wiiu');
+  assert.equal(s.pret, null); assert.equal(s.conseil.nom, 'Cemu');
+});
+
+test('PS3 : titre et images lus dans une ISO et dans un dossier', () => {
+  const S = 2048, png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.from('image')]);
+  const sfo = Buffer.alloc(64); sfo.writeUInt32BE(0x00505346, 0); sfo.writeUInt32LE(36, 8); sfo.writeUInt32LE(44, 12); sfo.writeUInt32LE(1, 16);
+  sfo.writeUInt16LE(0x0204, 22); sfo.writeUInt32LE(9, 24); sfo.write('TITLE\0', 36); sfo.write('Mon Été\0', 44);
+  const rec = (nom, sect, taille) => { const b = Buffer.alloc(34 + nom.length + (nom.length % 2 ? 0 : 1)); b[0] = b.length; b.writeUInt32LE(sect, 2); b.writeUInt32LE(taille, 10); b[32] = nom.length; b.write(nom, 33); return b; };
+  const iso = Buffer.alloc(24 * S);
+  iso.write('CD001', 16 * S + 1); rec('\0', 18, S).copy(iso, 16 * S + 156);
+  rec('PS3_GAME', 19, S).copy(iso, 18 * S);
+  Buffer.concat([rec('PARAM.SFO;1', 20, sfo.length), rec('ICON0.PNG;1', 21, png.length), rec('PIC1.PNG;1', 22, 9)]).copy(iso, 19 * S);
+  sfo.copy(iso, 20 * S); png.copy(iso, 21 * S);
+  const d = arbre({ 'x/jeu.iso': iso, 'x/casse.iso': 'pas une iso', 'x/D/PS3_GAME/PARAM.SFO': sfo, 'cache/x': '' });
+  const seul = B.scanner([{ chemin: path.join(d, 'x/jeu.iso'), systeme: 'ps3' }], path.join(d, 'cache'));
+  assert.equal(seul.length, 1); assert.equal(seul[0].titre, 'Mon Été'); assert.match(seul[0].image, /icone\.png$/);
+  assert.equal(seul[0].fond, null); // image illisible, donc ignorée
+  const tous = B.scanner([{ chemin: path.join(d, 'x'), systeme: 'ps3' }], path.join(d, 'cache'));
+  assert.deepEqual(tous.map(j => j.titre).sort(), ['Mon Été', 'Mon Été', 'casse']);
+});
+
+test('RPCS3 : profil de manette copié sans le bouton PS', () => {
+  const { profilManette } = require('../src/rpcs3');
+  const profil = 'Player 1 Input:\n  Handler: DualSense\n  Config:\n    Start: Options\n    PS Button: PS Button\n    Cross: Cross\n';
+  const d = arbre({ 'rpcs3.exe': '', 'config/input_configs/active_input_configurations.yml': 'Active Configurations:\n  global: Salon\n', 'config/input_configs/global/Salon.yml': profil, 'config/input_configs/global/Default.yml': 'autre' });
+  assert.equal(profilManette(path.join(d, 'rpcs3.exe'), 'BLES00599'), 'Borne');
+  const lu = f => fs.readFileSync(path.join(d, 'config/input_configs/global', f), 'utf8');
+  assert.equal(lu('Borne.yml'), profil.replace('PS Button: PS Button', 'PS Button: ""'));
+  assert.equal(lu('Salon.yml'), profil);
+  assert.equal(profilManette(path.join(arbre({ x: '' }), 'rpcs3.exe')), null);
+});
+
+test('trophées RPCS3 : rang, état et nom', () => {
+  const { trophees } = require('../src/trophees');
+  const T = [[0, 1, 0], [1, 2, 1], [2, 4, 1]], b = Buffer.alloc(112 + T.length * (96 + 112));
+  b.writeUInt32BE(0x818f54ad, 0); b.writeUInt32BE(2, 8);
+  [[4, 0x50, 112], [6, 0x60, 112 + T.length * 96]].forEach(([type, taille, debut], t) => {
+    const h = 48 + t * 32; b.writeUInt32BE(type, h); b.writeUInt32BE(taille, h + 4); b.writeUInt32BE(T.length, h + 12); b.writeBigUInt64BE(BigInt(debut), h + 16);
+    T.forEach(([id, rang, ok], i) => { const e = debut + i * (taille + 16) + 16; b.writeUInt32BE(id, e); b.writeUInt32BE(type === 4 ? rang : ok, e + 4); });
+  });
+  const xml = '<!--sig--><trophyconf><trophy id="000" hidden="no" ttype="P" pid="-1"><name>Tout</name><detail>A</detail></trophy><trophy id="001" hidden="yes" ttype="G" pid="000"><name>Feu &amp; glace</name><detail>B</detail></trophy></trophyconf>';
+  const d = arbre({ 'rpcs3.exe': '', 'dev_hdd0/home/00000001/trophy/NPWR00001_00/TROPUSR.DAT': b, 'dev_hdd0/home/00000001/trophy/NPWR00001_00/TROPCONF.SFM': xml });
+  const r = trophees(path.join(d, 'rpcs3.exe'), ['NPWR00001_00']);
+  assert.deepEqual(r.compte, { platine: 0, or: 1, argent: 0, bronze: 1 });
+  assert.deepEqual(r.liste[1], { rang: 'or', obtenu: true, nom: 'Feu & glace', detail: 'B', cache: true });
+  assert.equal(trophees(path.join(d, 'rpcs3.exe'), ['NPWR99999_00']), null);
+});
+
+test('luminosité : profil RPCS3 et messages envoyés aux manettes', () => {
+  const { profilManette } = require('../src/rpcs3');
+  const { couleur, rapport } = require('../ui/lumiere');
+  const joueur = (r, v, b) => `Config:\r\n    Color Value R: ${r}\r\n    Color Value G: ${v}\r\n    Color Value B: ${b}\r\n    Use LED as a battery indicator: false\r\n    LED battery indicator brightness: 10\r\n`;
+  const profil = joueur(0, 0, 20) + joueur(100, 50, 0);
+  const d = arbre({ 'rpcs3.exe': '', 'config/input_configs/global/Default.yml': profil });
+  const lu = l => { profilManette(path.join(d, 'rpcs3.exe'), null, { luminosite: l }); return fs.readFileSync(path.join(d, 'config/input_configs/global/Borne.yml'), 'utf8'); };
+  assert.equal(lu(undefined), profil);
+  assert.equal(lu(100), (joueur(0, 0, 255) + joueur(255, 128, 0)).replaceAll('brightness: 10', 'brightness: 100'));
+  assert.match(lu(0), /B: 0\r\n[^]*R: 0\r\n/);
+  assert.equal(fs.readFileSync(path.join(d, 'config/input_configs/global/Default.yml'), 'utf8'), profil);
+
+  const v = 'Large Vibration Motor Multiplier: 100\nSmall Vibration Motor Multiplier: 80\nSwitch Vibration Motors: false\n';
+  const dv = arbre({ 'rpcs3.exe': '', 'config/input_configs/global/Default.yml': v });
+  const vib = r => { profilManette(path.join(dv, 'rpcs3.exe'), null, r); return fs.readFileSync(path.join(dv, 'config/input_configs/global/Borne.yml'), 'utf8'); };
+  assert.equal(vib({ vibrations: false }), v.replace('100', '0').replace('80', '0'));
+  assert.equal(vib({ vibrations: true }), v);
+
+  const manette = (productId, ...ids) => ({ vendorId: 0x054c, productId, collections: [{ outputReports: ids.map(reportId => ({ reportId })) }] });
+  const bleu = couleur([0, 0, 1], 100);
+  const usb = rapport(manette(0x09cc, 0x05), bleu);
+  assert.deepEqual([usb.length, usb[0], usb[1], ...usb.slice(6, 9)], [32, 0x05, 0x02, 0, 0, 255]);
+  const bt = rapport(manette(0x09cc, 0x11, 0x12), bleu);
+  assert.deepEqual([bt.length, bt[0], bt[3], ...bt.slice(8, 11)], [78, 0x11, 0x02, 0, 0, 255]);
+  assert.equal(Buffer.from(bt).readUInt32LE(74), require('node:zlib').crc32(Buffer.from([0xa2, ...bt.slice(0, 74)])));
+  const ds = rapport(manette(0x0ce6, 0x02), bleu);
+  assert.deepEqual([ds.length, ds[0], ds[2], ...ds.slice(45)], [48, 0x02, 0x04, 0, 0, 255]);
+  assert.equal(rapport(manette(0x0ce6, 0x31), bleu), null);
+  assert.equal(rapport({ ...manette(0x09cc, 0x05), vendorId: 0x045e }, bleu), null);
+});
+
+test('jaquettes : le bon jeu ou rien', () => {
+  const { choisir } = require('../src/jaquettes');
+  const l = ['Garfield (Europe) (En,Fr).png', 'Garfield 2 (Europe).png', 'Garfield - Saving Arlene (USA).png', 'Ratchet _ Clank (USA).png', 'Ratchet _ Clank (France).png', 'Legend of Zelda, The - Ocarina of Time 3D (Europe).png', 'God of War II (Europe).png', 'God of War II (Demo) (France).png', 'Pokemon Alpha Sapphire (Europe).png'];
+  assert.equal(choisir(l, ['Garfield']), l[0]);
+  assert.equal(choisir(l, ['Garfield 2 (France)']), l[1]);
+  assert.equal(choisir(l, ['Garfield 3']), null);
+  assert.equal(choisir(l, ['Ratchet & Clank']), l[4]);
+  assert.equal(choisir(l, ['The Legend of Zelda - Ocarina of Time 3D']), l[5]);
+  assert.equal(choisir(l, ['God of War 2']), l[6]);
+  assert.equal(choisir(l, ['ECLA', undefined, 'Pokémon Alpha Sapphire']), l[8]);
+});
+
+test('jaquettes : liste gardée en cache, renvoi vers une autre image suivi', async () => {
+  const { chercher } = require('../src/jaquettes');
+  const cache = arbre({ x: '' }), PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1]);
+  const vus = [];
+  const fetch = async url => {
+    vus.push(url);
+    const json = o => ({ ok: true, status: 200, json: async () => o }), brut = b => ({ ok: true, status: 200, arrayBuffer: async () => b });
+    if (url.endsWith('/master')) return json({ tree: [{ path: 'Named_Boxarts', sha: 'abc' }] });
+    if (url.endsWith('/abc')) return json({ tree: [{ path: 'Phare (Europe).png' }, { path: 'Phare (USA).png' }] });
+    return brut(url.includes('Europe') ? Buffer.from('Phare (USA).png') : PNG);
+  };
+  const j = { id: '/jeux/Phare.iso', systeme: 'ps2', titre: 'Phare' };
+  assert.deepEqual((await chercher(j, cache, fetch)).octets, PNG);
+  assert.equal(vus.length, 4);
+  assert.equal(await chercher({ ...j, id: '/jeux/Autre.iso', titre: 'Autre' }, cache, fetch), null);
+  assert.equal(vus.length, 4);
+});
+
+test('3DS : titre et icône lus dans un jeu non chiffré', () => {
+  const smdh = Buffer.alloc(0x36c0);
+  smdh.write('SMDH'); smdh.write('Blue Light', 0x208, 'utf16le'); smdh.write('Phare Bleu', 0x408, 'utf16le');
+  smdh.writeUInt16LE(0xf800, 0x24c0 + 2 * 2); // 3e point : x = 0, y = 1
+  const b = Buffer.alloc(0x4a00 + 0x200);
+  b.write('NCSD', 0x100); b.writeUInt32LE(1, 0x120);
+  b.write('NCCH', 0x300); b[0x38f] = 4; b.writeUInt32LE(1, 0x200 + 0x1a0);
+  b.write('icon', 0x400); smdh.copy(b, 0x600);
+  const d = arbre({ 'jeux/3ds/x.cci': b, 'cache/x': '' });
+  const [j] = B.scanner([{ chemin: path.join(d, 'jeux') }], path.join(d, 'cache'));
+  assert.equal(j.titre, 'Phare Bleu'); assert.equal(j.titreEn, 'Blue Light');
+  const png = fs.readFileSync(require('node:url').fileURLToPath(j.icone));
+  const lignes = require('node:zlib').inflateSync(png.subarray(41, png.readUInt32BE(33) + 41));
+  assert.deepEqual([...lignes.subarray(145 + 1, 145 + 4)], [255, 0, 0]);
+  b[0x38f] = 0; // chiffré
+  const c = arbre({ 'jeux/3ds/y.cci': b, 'cache/x': '' });
+  assert.equal(B.scanner([{ chemin: path.join(c, 'jeux') }], path.join(c, 'cache'))[0].icone, undefined);
+});

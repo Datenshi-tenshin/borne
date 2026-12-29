@@ -1,0 +1,52 @@
+<img src="ui/logo.svg" width="120" alt="Logo de Borne">
+
+# Borne
+
+Une interface de console pour tes émulateurs, pilotable à la manette, au clavier ou à la souris.
+
+## Démarrer
+1. Décompresse le dossier où tu veux, puis lance `Borne.exe`. L'application s'ouvre en plein écran (F11 pour en sortir).
+2. Crée ton profil.
+3. Réglages > Émulateurs > PlayStation 3 : indique où se trouve ton `rpcs3.exe`.
+4. Ajouter des jeux > PlayStation 3 : choisis tes ISO. Elles restent à leur place.
+
+Windows peut afficher un avertissement au premier lancement, car le programme n'est pas signé.
+
+## Où sont mes données ?
+Dans `Documents\Borne`, en fichiers texte modifiables :
+- `Jeux\<console>` : dossiers analysés automatiquement
+- `Emulateurs` : les émulateurs portables déposés ici sont trouvés tout seuls
+- `config.json`, `profils.json`, `dernier-lancement.log`
+
+## Profils et images
+5 profils au maximum, avec un nom, un symbole, une couleur ou une image personnalisée (photo du PC, image d'un jeu, capture).
+Images des jeux : PS3 et 3DS lues dans le jeu, puis jaquettes cherchées par titre dans la collection libretro-thumbnails (GitHub). Options d'un jeu, « Changer l'image » pour la remplacer. Une image du même nom, à côté du jeu, marche aussi.
+
+## Fond d'écran
+Réglages, Écran et affichage, Fond d'écran : six fonds animés et leur couleur, une image, une vidéo (MP4, WebM, 500 Mo au plus) ou une capture. Chaque profil a le sien. L'animation s'arrête pendant un jeu et quand Borne n'est pas devant.
+
+## Manette
+A valider, B retour, X favori, Y rechercher, Menu options, LB/RB changer d'onglet.
+Navigateur : stick gauche pour le curseur, stick droit pour défiler, A cliquer, Y écrire, X adresse, Menu quitter.
+Dans un jeu : bouton PS (ou Guide) pour figer le jeu et ouvrir le menu pause (reprendre, trophées, captures, accueil, navigateur, alimentation ; le logo du jeu ouvre sa fiche et permet de le fermer), encore PS pour reprendre.
+Sans jeu lancé par Borne, le bouton PS affiche le menu par-dessus n'importe quelle fenêtre ; encore PS pour y revenir. Borne doit être ouverte (même réduite).
+Vibrations : Réglages, Manette. Coupe celles de RPCS3 et de RetroArch au prochain lancement du jeu.
+Luminosité : Réglages, Manette. Fonctionne avec la DualShock 4 (USB et Bluetooth) et la DualSense en USB. Dans les jeux PS3, le réglage passe par le profil « Borne » de RPCS3.
+
+## Profils
+Chaque profil a ses favoris, dossiers, temps de jeu, réglages, fond d'écran, captures, connexions du navigateur, sauvegardes et trophées.
+Le premier profil est le principal : il garde les sauvegardes d'origine des émulateurs et ne peut pas être supprimé. Les autres commencent à zéro.
+Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, Azahar et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
+
+## Sauvegardes et image par jeu
+Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, 3DS, Switch et RetroArch.
+Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, Azahar et RetroArch, propres au profil.
+Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaquette de libretro-thumbnails. « Changer le fond » dans les options du jeu.
+Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
+Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
+
+## Ajouter une console
+`src/systemes.json` décrit les consoles, `src/applications.json` les émulateurs et leur commande de lancement.
+
+## Développer
+`npm install`, `npm start`, `npm test`, `npm run windows`. Aucun jeu, BIOS ni émulateur n'est fourni.

@@ -1,0 +1,28 @@
+// Réglages d'image propres à chaque jeu. Sert à l'interface (les choix) et au lancement (les valeurs).
+const ReglagesJeu = (() => {
+  const x = (n, natif) => [String(n), n === 1 ? `D'origine (${natif})` : `${n} fois plus fine`];
+  const CHOIX = {
+    rpcs3: {
+      resolution: ['Résolution', [['100', "D'origine (720p)"], ['150', '1080p'], ['200', '1440p'], ['300', '4K']]],
+      format: ["Format d'image", [['16:9', '16:9'], ['4:3', '4:3']]],
+      fluidite: ['Limite d\'images par seconde', [['Auto', 'Automatique'], ['30', '30'], ['60', '60']]],
+    },
+    pcsx2: {
+      resolution: ['Résolution', [x(1, 'PS2'), x(2), x(3), x(4), x(6)]],
+      format: ["Format d'image", [['Auto 4:3/3:2', 'Automatique'], ['4:3', '4:3'], ['16:9', '16:9'], ['Stretch', "Étiré à l'écran"]]],
+      fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
+    },
+    azahar: {
+      resolution: ['Résolution', [x(1, '3DS'), x(2), x(3), x(4), x(6), x(8)]],
+      fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
+    },
+    retroarch: {
+      format: ["Format d'image", [['0', '4:3'], ['1', '16:9']]],
+      fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
+    },
+  };
+  // Ne garde que des valeurs connues : elles finissent dans les fichiers des émulateurs.
+  const valides = (moteur, r) => Object.fromEntries(Object.entries(CHOIX[moteur] || {}).filter(([k, [, l]]) => l.some(([v]) => v === r?.[k])).map(([k]) => [k, r[k]]));
+  return { CHOIX, valides };
+})();
+if (typeof module !== 'undefined') module.exports = ReglagesJeu;
