@@ -9,7 +9,7 @@
  {"id":"n64","nom":"Nintendo 64","teinte":142,"support":"cartouche","ext":["z64","n64","v64"],"moteurs":["core:mupen64plus_next"]},
  {"id":"gc","nom":"GameCube","alias":["gamecube","ngc"],"teinte":255,"support":"disque","ext":["iso","rvz","gcm","gcz","ciso"],"moteurs":["app:dolphin","core:dolphin"]},
  {"id":"wii","nom":"Wii","teinte":190,"support":"disque","ext":["iso","rvz","wbfs","gcz","wad"],"moteurs":["app:dolphin","core:dolphin"]},
- {"id":"wiiu","nom":"Wii U","teinte":196,"support":"disque","ext":["wua","wud","wux","rpx"],"moteurs":["app:cemu"]},
+ {"id":"wiiu","nom":"Wii U","teinte":196,"support":"disque","ext":["wua","wud","wux","rpx"],"moteurs":["app:cemu"],"note":"Un jeu encore chiffré (.wud, .wux) a besoin de sa clé, extraite de ta propre console, dans le fichier keys.txt de Cemu."},
  {"id":"gb","nom":"Game Boy","teinte":84,"support":"cartouche","ext":["gb","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gbc","nom":"Game Boy Color","teinte":320,"support":"cartouche","ext":["gbc","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gba","nom":"Game Boy Advance","teinte":246,"support":"cartouche","ext":["gba","zip"],"moteurs":["core:mgba"]},
