@@ -61,7 +61,7 @@ footer b{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;pad
 .tete h1{margin:0;font-size:clamp(26px,4vh,44px);line-height:1.1}
 .defile{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:18px var(--g) 30px;scroll-padding:40px}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(104px,16vh,190px),1fr));gap:clamp(14px,2.2vh,26px)}
-.jeu{display:grid;gap:8px;align-content:start}
+.jeu{display:grid;gap:13px;align-content:start}
 .jeu .art{aspect-ratio:1;border-radius:14%;overflow:hidden;background:var(--carte)}
 .jeu .art>*{width:100%;height:100%;object-fit:cover}
 .jeu span{font-size:.92em;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--doux)}
