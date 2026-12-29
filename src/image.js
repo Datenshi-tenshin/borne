@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { valides } = require('../ui/reglagesjeu');
-const { racinePcsx2 } = require('./profils');
+const donnees = require('./donnees');
 
 const lire = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
@@ -23,7 +23,7 @@ function modifier(texte, partie, valeurs, yaml) {
 }
 
 function ps3(exe, serie, r, sortie) {
-  const ici = path.dirname(exe), portable = path.join(ici, 'portable');
+  const ici = donnees.rpcs3(exe), portable = path.join(ici, 'portable');
   const base = fs.existsSync(portable) ? portable : ici;
   for (const d of [path.join(base, 'config'), base]) {
     const source = (serie && lire(path.join(d, 'custom_configs', `config_${serie}.yml`))) || lire(path.join(d, 'config.yml'));
@@ -50,8 +50,19 @@ function seriePS2(jeu) {
   } catch { return null; }
 }
 // Ce fichier remplace celui que PCSX2 garde pour le jeu : on part donc de celui de la personne. Il active aussi la mise en veille.
+// L'option « -gamecfg » manque aux versions stables de PCSX2, qui refusent alors de démarrer : on la cherche dans le programme.
+const connues = new Map();
+function accepteReglages(exe) {
+  if (!donnees.mac()) return true;
+  try {
+    const s = fs.statSync(exe), cle = `${exe}|${s.size}|${s.mtimeMs}`;
+    if (!connues.has(cle)) { const b = fs.readFileSync(exe); connues.set(cle, b.includes(Buffer.from('-gamecfg', 'utf16le')) || b.includes('-gamecfg')); }
+    return connues.get(cle);
+  } catch { return false; }
+}
 function ps2(exe, jeu, r, sortie, documents) {
-  const siens = path.join(racinePcsx2(exe, documents), 'gamesettings');
+  if (!accepteReglages(exe)) return [];
+  const siens = path.join(donnees.pcsx2(exe, documents), 'gamesettings');
   let l = [];
   try { l = fs.readdirSync(siens).filter(f => /\.ini$/i.test(f)); } catch { /* aucun */ }
   const serie = l.length ? seriePS2(jeu.id) : null, f0 = serie && l.find(f => f.toUpperCase().startsWith(`${serie}_`));
@@ -97,8 +108,7 @@ function rendre(sortie) {
 }
 // Azahar a déjà un fichier par jeu : seules nos deux clés y changent.
 function n3ds(exe, titre, r, sortie) {
-  const ici = path.dirname(exe);
-  const config = path.join(fs.existsSync(path.join(ici, 'user')) ? path.join(ici, 'user') : path.join(process.env.APPDATA || ici, 'Azahar'), 'config');
+  const config = donnees.azaharConfig(exe);
   const general = path.join(config, 'qt-config.ini'), texte = lire(general);
   noter(general, { ...r.resolution && { resolution_factor: r.resolution }, ...r.fluidite && { use_vsync: r.fluidite }, ...VEILLE }, sortie);
   if (texte !== null) fs.writeFileSync(general, modifier(texte, 'UI', Object.fromEntries(Object.entries(VEILLE).flatMap(([c, x]) => [[c, x], [`${c}\\default`, 'false']]))));
@@ -123,4 +133,4 @@ function appliquer(moteur, jeu, reglages, sortie, documents) {
   if (moteur.id === 'pcsx2') return ps2(moteur.exe, jeu, r, sortie, documents);
   return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie) : [];
 }
-module.exports = { appliquer, rendre, modifier, retroarch: r => retroarch(valides('retroarch', r)) };
+module.exports = { accepteReglages, appliquer, rendre, modifier, retroarch: r => retroarch(valides('retroarch', r)) };

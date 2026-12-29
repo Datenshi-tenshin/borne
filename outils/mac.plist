@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key><string>fr</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Pour lire tes jeux et les sauvegardes des émulateurs rangés dans Documents.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Pour lire les jeux que tu choisis dans Téléchargements.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Pour lire les jeux que tu choisis sur le Bureau.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Pour lire les jeux que tu choisis sur un disque externe.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Pour éteindre le Mac depuis Borne, quand tu le demandes.</string>
+</dict>
+</plist>

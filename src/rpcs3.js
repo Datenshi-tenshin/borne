@@ -2,6 +2,7 @@
 // ce bouton ouvre l'écran de Borne et non le menu de RPCS3. Les réglages d'origine ne sont jamais modifiés.
 const fs = require('node:fs');
 const path = require('node:path');
+const donnees = require('./donnees');
 const { couleur } = require('../ui/lumiere');
 
 // Toutes les manettes du profil gardent leur teinte ; seule l'intensité change.
@@ -17,7 +18,7 @@ function regler(profil, { luminosite, vibrations }) {
 }
 
 function profilManette(exe, serie, reglages = {}) {
-  const dossier = path.dirname(exe);
+  const dossier = donnees.rpcs3(exe);
   const portable = path.join(dossier, 'portable');
   const base = [fs.existsSync(portable) ? portable : null, process.env.RPCS3_CONFIG_DIR, dossier].find(Boolean);
   for (const racine of [path.join(base, 'config', 'input_configs'), path.join(base, 'input_configs')]) {

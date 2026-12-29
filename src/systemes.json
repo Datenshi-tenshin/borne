@@ -23,5 +23,5 @@
  {"id":"xbox","nom":"Xbox","teinte":110,"support":"disque","ext":["iso"],"moteurs":["app:xemu"],"note":"BIOS et image de disque dur Xbox à configurer dans xemu."},
  {"id":"xbox360","nom":"Xbox 360","alias":["x360"],"teinte":96,"support":"disque","ext":["iso","xex"],"moteurs":["app:xenia"]},
  {"id":"arcade","nom":"Arcade","alias":["mame","fbneo"],"teinte":42,"support":"cartouche","ext":["zip","7z"],"moteurs":["core:fbneo","core:mame"]},
- {"id":"pc","nom":"PC","alias":["windows"],"teinte":206,"support":"disque","ext":["lnk","url"],"moteurs":["systeme"],"note":"Dépose ici les raccourcis de tes jeux PC."}
+ {"id":"pc","nom":"PC","alias":["windows"],"teinte":206,"support":"disque","ext":["lnk","url"],"moteurs":["systeme"],"note":"Dépose ici les raccourcis de tes jeux PC.","mac":{"nom":"Mac","ext":["webloc","url"],"paquets":["app"],"note":"Dépose ici tes jeux Mac, ou choisis-les dans Applications."}}
 ]

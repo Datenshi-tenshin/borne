@@ -1,6 +1,7 @@
 // Lit les trophées d'un jeu PS3 dans les fichiers que RPCS3 tient à jour (lecture seule).
 const fs = require('node:fs');
 const path = require('node:path');
+const donnees = require('./donnees');
 
 const RANGS = { 1: 'platine', 2: 'or', 3: 'argent', 4: 'bronze' };
 const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -22,7 +23,7 @@ function lireEtat(b) {
 }
 
 function trophees(exe, identifiants, choisi = () => true) {
-  const homes = path.join(path.dirname(exe), 'dev_hdd0', 'home');
+  const homes = path.join(donnees.rpcs3(exe), 'dev_hdd0', 'home');
   let utilisateurs;
   try { utilisateurs = fs.readdirSync(homes).filter(choisi); } catch { return null; }
   for (const u of utilisateurs) for (const id of identifiants) {

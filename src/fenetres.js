@@ -1,4 +1,5 @@
-// Met un jeu en pause (processus gelé) et gère le premier plan. Appels Win32 sous Windows, signaux ailleurs.
+// Met un jeu en pause (processus gelé) et gère le premier plan. Appels Win32 sous Windows, AppKit et signaux sur Mac, signaux ailleurs.
+const { execFile } = require('node:child_process');
 let w = null;
 if (process.platform === 'win32') {
   const koffi = require(require.resolve('koffi', { paths: [global.borneBase || __dirname] }));
@@ -25,6 +26,31 @@ if (process.platform === 'win32') {
   };
 }
 
+// Sur Mac : passer d'une application à l'autre par AppKit, qui ne demande aucune autorisation.
+let m = null;
+if (process.platform === 'darwin') {
+  try {
+    const koffi = require(require.resolve('koffi', { paths: [global.borneBase || __dirname] }));
+    const objc = koffi.load('/usr/lib/libobjc.A.dylib');
+    const classe = objc.func('void *objc_getClass(const char *nom)'), sel = objc.func('void *sel_registerName(const char *nom)');
+    const envoi = (retour, ...types) => objc.func('objc_msgSend', retour, ['void *', 'void *', ...types]);
+    const objet = envoi('void *'), objetInt = envoi('void *', 'int'), entier = envoi('int'), option = envoi('bool', 'ulong'), repond = envoi('bool', 'void *'), ceder = envoi('void', 'void *');
+    const appli = pid => objetInt(classe('NSRunningApplication'), sel('runningApplicationWithProcessIdentifier:'), pid);
+    m = {
+      devant: () => { const a = objet(objet(classe('NSWorkspace'), sel('sharedWorkspace')), sel('frontmostApplication')); return a ? entier(a, sel('processIdentifier')) : null; },
+      activer: pid => {
+        const a = appli(pid);
+        if (!a) return false;
+        // Depuis macOS 14, l'application devant doit laisser sa place.
+        const moi = objet(classe('NSApplication'), sel('sharedApplication')), s = sel('yieldActivationToApplication:');
+        if (repond(moi, sel('respondsToSelector:'), s)) ceder(moi, s, a);
+        return option(a, sel('activateWithOptions:'), 3);
+      },
+    };
+  } catch (e) { console.warn('Premier plan indisponible :', e.message); }
+}
+const osascript = (...lignes) => execFile('/usr/bin/osascript', lignes.flatMap(l => ['-e', l]), e => { if (e) console.warn('osascript :', e.message); });
+
 function surProcessus(pid, action) {
   const h = w.ouvrir(0x0800, false, pid); // PROCESS_SUSPEND_RESUME
   if (!h) return false;
@@ -36,12 +62,14 @@ const degeler = pid => (w ? surProcessus(pid, 'degeler') : signal(pid, 'SIGCONT'
 
 // Windows réserve le premier plan au programme qui vient de recevoir une entrée : on en envoie une vide (INPUT de 40 octets).
 function premierPlan(hwnd) {
+  if (m && hwnd) return m.activer(hwnd);
   if (!w || !hwnd) return;
   w.entree(1, Buffer.alloc(40), 40);
   w.avancer(hwnd);
 }
 
-const fenetreDevant = () => (w ? w.devant() : null);
+// Une fenêtre sous Windows, le numéro d'une application sur Mac.
+const fenetreDevant = () => (w ? w.devant() : m ? m.devant() : null);
 
 // La plus grande fenêtre visible du jeu.
 function fenetreDe(pid) {
@@ -59,14 +87,20 @@ function fenetreDe(pid) {
   return trouvee;
 }
 function ramenerJeu(pid) {
+  if (m) return m.activer(pid);
   const hwnd = fenetreDe(pid);
   if (!hwnd) return;
   if (w.reduite(hwnd)) w.montrer(hwnd, 9); // SW_RESTORE
   premierPlan(hwnd);
 }
 
-// Volume de Windows, par les touches multimédia.
+// Volume de l'ordinateur : réglage du système sur Mac, touches multimédia sous Windows.
 function volume(sens) {
+  if (process.platform === 'darwin') {
+    if (!['plus', 'moins', 'muet'].includes(sens)) return false;
+    osascript(sens === 'muet' ? 'set volume output muted not (output muted of (get volume settings))' : `set volume output volume ((output volume of (get volume settings)) ${sens === 'plus' ? '+' : '-'} 6)`);
+    return true;
+  }
   const t = { plus: 0xaf, moins: 0xae, muet: 0xad }[sens];
   if (!w || !t) return false;
   for (let i = 0; i < (sens === 'muet' ? 1 : 2); i++) { w.touche(t, 0, 0, 0); w.touche(t, 0, 2, 0); }
@@ -102,4 +136,6 @@ async function touches(pid, codes) {
   return false;
 }
 
-module.exports = { demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };
+const eteindreMac = () => osascript('tell application "System Events" to shut down');
+
+module.exports = { eteindreMac, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };

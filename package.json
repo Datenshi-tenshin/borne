@@ -1,12 +1,13 @@
 {
   "name": "borne",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Interface de console pour émulateurs",
   "main": "src/depart.js",
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "start": "electron .",
-    "windows": "electron-packager . Borne --platform=win32 --arch=x64 --icon=icone.ico --out=dist --overwrite --prune=true --asar.unpack=\"**/*.node\" --ignore=\"^/(dist|test|apercu|outils|\\\\.git)($|/)|koffi-linux|\\.zip$\""
+    "windows": "electron-packager . Borne --platform=win32 --arch=x64 --icon=icone.ico --out=dist --overwrite --prune=true --asar.unpack=\"**/*.node\" --ignore=\"^/(dist|test|apercu|outils|\\\\.git)($|/)|koffi-(linux|darwin)|\\.(zip|icns)$\"",
+    "mac": "electron-packager . Borne --platform=darwin --arch=x64,arm64 --icon=icone.icns --app-bundle-id=fr.borne.console --extend-info=outils/mac.plist --out=dist --overwrite --prune=true --asar.unpack=\"**/*.node\" --ignore=\"^/(dist|test|apercu|outils|\\\\.git)($|/)|koffi-(linux|win32)|\\.(zip|ico)$\""
   },
   "keywords": [],
   "author": "",

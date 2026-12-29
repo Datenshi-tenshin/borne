@@ -1,12 +1,14 @@
 // Recherche des jeux et des moteurs sur le disque. Aucun lien avec Electron : testable avec node --test.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const ps3 = require('./ps3');
 const n3ds = require('./n3ds');
 const vita = require('./vita');
 
-const SYSTEMES = require('./systemes.json');
+const MAC = process.platform === 'darwin';
+const SYSTEMES = require('./systemes.json').map(s => (MAC && s.mac ? { ...s, ...s.mac } : s));
 const APPS = require('./applications.json');
 const IMAGES = ['png', 'jpg', 'jpeg', 'webp'];
 const LIBRETRO_EXT = { win32: 'dll', darwin: 'dylib' }[process.platform] || 'so';
@@ -49,6 +51,7 @@ function scannerSysteme(systeme, racine) {
     for (const e of entrees) {
       if (e.name.startsWith('.')) continue;
       const chemin = path.join(dir, e.name);
+      if (systeme.paquets?.includes(extension(e.name))) { fichiers.push({ chemin, nom: path.basename(e.name, path.extname(e.name)) }); continue; }
       if (e.isDirectory()) { if (niveau < 4) visiter(chemin, niveau + 1); continue; }
       const ext = extension(e.name);
       const nom = path.basename(e.name, path.extname(e.name));
@@ -73,7 +76,7 @@ function scanner(sources, cache, vita3k) {
   const ajouter = liste => { for (const j of liste) if (!jeux.has(j.id)) jeux.set(j.id, j); };
   for (const { chemin, systeme } of sources) {
     const s = systeme && parNom(systeme);
-    if (s && existe(chemin)) ajouter(scannerSysteme(s, path.dirname(chemin)).filter(j => j.id === chemin));
+    if (s && (existe(chemin) || s.paquets?.includes(extension(chemin)))) ajouter(scannerSysteme(s, path.dirname(chemin)).filter(j => j.id === chemin));
     else if (s) ajouter(scannerSysteme(s, chemin));
     else for (const d of lister(chemin).filter(e => e.isDirectory())) {
       const sd = parNom(d.name.toLowerCase());
@@ -116,10 +119,36 @@ function trouverDans(dir, motifs, niveau) {
   return null;
 }
 
+// Programme contenu dans une application Mac : celui qu'annonce son Info.plist, sinon celui qui porte un nom connu.
+function programmeDe(paquet, motifs = []) {
+  const dossier = path.join(paquet, 'Contents', 'MacOS');
+  let annonce = null;
+  try { annonce = fs.readFileSync(path.join(paquet, 'Contents', 'Info.plist'), 'latin1').match(/<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/)?.[1]; } catch { /* pas d'Info.plist */ }
+  if (annonce && existe(path.join(dossier, annonce))) return path.join(dossier, annonce);
+  const l = lister(dossier).filter(e => !e.isDirectory() && !e.name.startsWith('.') && !/\.(dylib|sh)$/.test(e.name));
+  const e = l.find(x => motifs.some(m => motif(m).test(x.name))) || (l.length === 1 ? l[0] : null);
+  return e ? path.join(dossier, e.name) : null;
+}
+function trouverPaquet(dir, app, niveau) {
+  const entrees = lister(dir).filter(e => !e.name.startsWith('.'));
+  // Plusieurs versions côte à côte (PCSX2-v2.8.2.app) : la plus récente.
+  const siennes = entrees.filter(e => app.mac.some(m => motif(m).test(e.name))).sort((a, b) => b.name.localeCompare(a.name, 'en', { numeric: true }));
+  for (const e of siennes) { const r = programmeDe(path.join(dir, e.name), app.unix); if (r) return r; }
+  if (niveau > 0) for (const e of entrees) if (e.isDirectory() && !/\.app$/i.test(e.name)) {
+    const r = trouverPaquet(path.join(dir, e.name), app, niveau - 1);
+    if (r) return r;
+  }
+  return null;
+}
+
 // Ordre : chemin choisi par l'utilisateur, dossier « Emulateurs », emplacements courants, PATH.
 function trouverApp(id, { dossierMoteurs, choix = {} }) {
   if (choix[id] && existe(choix[id])) return choix[id];
   const app = APPS[id];
+  if (MAC) {
+    for (const [d, niveau] of [[dossierMoteurs, 2], ['/Applications', 1], [path.join(os.homedir(), 'Applications'), 1]]) { const r = trouverPaquet(d, app, niveau); if (r) return r; }
+    return null;
+  }
   const motifs = process.platform === 'win32' ? app.exe : app.unix;
   const local = trouverDans(dossierMoteurs, motifs, 3);
   if (local) return local;
@@ -135,6 +164,7 @@ function trouverApp(id, { dossierMoteurs, choix = {} }) {
 function trouverCoeur(nom, retroarch) {
   const dossiers = [path.join(path.dirname(retroarch), 'cores')];
   if (process.platform === 'win32') dossiers.push(path.join(process.env.APPDATA || '', 'RetroArch', 'cores'));
+  else if (MAC) dossiers.push(path.join(os.homedir(), 'Library', 'Application Support', 'RetroArch', 'cores'));
   else dossiers.push(path.join(process.env.HOME || '', '.config/retroarch/cores'), '/usr/lib/libretro', '/usr/lib/x86_64-linux-gnu/libretro');
   return dossiers.map(d => path.join(d, `${nom}_libretro.${LIBRETRO_EXT}`)).find(existe) || null;
 }
@@ -147,7 +177,7 @@ function etatMoteurs(options) {
     let pret = null;
     for (const m of s.moteurs) {
       const [type, nom] = m.split(':');
-      if (type === 'systeme') pret = { type, nom: 'Windows' };
+      if (type === 'systeme') pret = { type, nom: MAC ? 'macOS' : 'Windows' };
       else if (type === 'app' && app(nom)) pret = { type, id: nom, nom: APPS[nom].nom, exe: app(nom) };
       else if (type === 'core' && app('retroarch')) {
         const coeur = trouverCoeur(nom, app('retroarch'));
@@ -159,7 +189,7 @@ function etatMoteurs(options) {
     const appId = type === 'app' ? nom : 'retroarch';
     const conseil = type === 'systeme' ? null : {
       id: appId, nom: APPS[appId].nom, site: APPS[appId].site,
-      coeur: type === 'core' ? nom : null, installe: !!app(appId),
+      coeur: type === 'core' ? nom : null, installe: !!app(appId), absent: MAC && !APPS[appId].mac.length,
     };
     return { id: s.id, nom: s.nom, teinte: s.teinte, support: s.support, installes: !!s.installes, note: s.note || null, pret, conseil };
   });
@@ -172,4 +202,4 @@ function commande(moteur, jeu, configRetroarch) {
   return [moteur.exe, APPS[moteur.id].args.map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
 }
 
-module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre };
+module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe };
