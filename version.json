@@ -1,10 +1,10 @@
 {
- "version": "0.18.3",
- "sha256": "72fbb44553e4bce1d9b67752febb66ebbf65c9cdae9a888580064da1acd23575",
+ "version": "0.18.4",
+ "sha256": "d7793621c8530443b3835b605432a493d163825e4ac76c5889d091c99e381726",
  "electron": "45.8.2",
  "notes": [
   "Mac : le jeu s'affiche toujours au lancement",
-  "Mac : Dolphin se ferme sans poser de question",
-  "3DS : certains jeux refusés à tort démarrent"
+  "Émulateur au choix pour chaque jeu",
+  "DS : chaque jeu s'ouvre là où se trouve ta partie"
  ]
 }
