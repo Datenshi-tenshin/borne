@@ -295,6 +295,8 @@ async function lancer(id, manette = {}) {
     args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents')));
   } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
   if (moteur.id === 'vita3k') try { args.unshift(...vita.reglages(exe, RACINE)); } catch { /* il démarre alors dans une fenêtre */ }
+  // RetroArch enregistre dans Documents : la question de macOS arrive ici, devant Borne, et non par-dessus le jeu.
+  if (MAC && moteur.type === 'core') await fs.promises.readdir(app.getPath('documents')).catch(() => {});
   let utilisateur = null, suivi = null;
   try {
     echange.rendre();
@@ -347,8 +349,10 @@ async function lancer(id, manette = {}) {
   };
   enfant.once('error', e => terminer(`${moteur.nom} n'a pas pu démarrer : ${e.message}`, true));
   enfant.once('exit', (code, signal) => {
+    const duree = Date.now() - debut, tot = duree < 10000;
+    // Fermé tout de suite sans se plaindre : le plus souvent, un fichier de jeu illisible ou une console mal réglée.
+    if (!enfant.arretDemande && !enfant.veille && !code && !signal && duree < 4000) return terminer(`${moteur.nom} s'est refermé aussitôt, sans dire pourquoi. Le fichier du jeu est peut-être abîmé, ou il manque le BIOS de la console. Le détail est dans dernier-lancement.log, dans le dossier Borne.`, true);
     if (enfant.arretDemande || (!code && !signal)) return terminer(null);
-    const tot = Date.now() - debut < 10000;
     // Certains émulateurs rendent un code non nul en quittant normalement : on n'alerte qu'au démarrage ou sur un plantage.
     terminer(tot || signal ? `${moteur.nom} s'est arrêté ${tot ? 'aussitôt' : 'brutalement'} (${signal || `code ${code}`}). Le détail est dans dernier-lancement.log, dans le dossier Borne.` : null, true);
   });
