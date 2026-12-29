@@ -17,15 +17,26 @@ const jeu = id => etat.jeux.find(j => j.id === id);
 const sys = id => etat.systemes.find(s => s.id === id);
 // Émulateur qui ouvrira ce jeu : celui de la console, sauf si le jeu a le sien.
 const emulateurDe = j => { const s = sys(j.systeme); return s.prets?.find(p => p.cle === j.moteur) || s.pret; };
-const sauver = () => borne.profils(D).catch(() => avis("Impossible d'enregistrer le profil sur le disque."));
+const sauver = () => borne.profils(D).catch(() => avis("Profil non enregistré", "Impossible d'écrire sur le disque.", ICONES.alerte));
 const art = j => j.pochette ? `<span class="pochette"><img src="${esc(j.image)}" alt=""><img src="${esc(j.image)}" alt=""></span>` : j.image ? `<img src="${esc(j.image)}" alt="" ${j.serie ? 'class="entiere"' : ''}>` : paysage(j, sys(j.systeme).teinte);
 // Dans une carte, un petit fond serait flou : la jaquette passe avant.
 const illustre = j => j.fond && !j.fondPetit ? `<img src="${esc(j.fond)}" alt="">` : art(j);
 const jouables = ids => ids.map(jeu).filter(Boolean);
 
-let minuterie;
-function avis(t) { $('#avis').textContent = t; clearTimeout(minuterie); minuterie = setTimeout(() => { $('#avis').textContent = ''; }, 4200); }
-const siDemo = r => { if (r?.demo) avis("Disponible dans l'application Windows, pas dans cet aperçu."); return r?.demo; };
+// Notification en haut à gauche, comme sur PlayStation. image : le code d'une icône, ou un jeu pour montrer sa jaquette.
+function avis(titre, detail = '', image = ICONES.info) {
+  const boite = $('#avis'), e = document.createElement('div');
+  const partir = x => { if (x.dataset.part) return; x.dataset.part = 1; setTimeout(() => x.remove(), 320); };
+  e.className = 'notif';
+  e.innerHTML = `<span class="${image.id ? 'vig-avis' : 'signe'}">${image.id ? art(image) : image}</span><span><b>${esc(titre)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span>`;
+  // La même chose deux fois de suite, ou plus de trois à la fois : les plus anciennes s'en vont.
+  const la = [...boite.children].filter(x => !x.dataset.part);
+  la.filter((x, i) => x.textContent === e.textContent || i <= la.length - 3).forEach(partir);
+  boite.append(e);
+  bruit('avis');
+  setTimeout(() => partir(e), detail || titre.length > 45 ? 5500 : 4200);
+}
+const siDemo = r => { if (r?.demo) avis('Indisponible dans cet aperçu', "Disponible dans l'application Windows."); return r?.demo; };
 
 function duree(s) { return !s ? 'Jamais joué' : s < 60 ? "Moins d'une minute" : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}`; }
 function quand(t) {
@@ -91,7 +102,7 @@ function decor(j) {
   else calque.innerHTML = f?.type === 'image' ? `<img src="${esc(f.url)}" alt="">` : j?.fond ? `<img src="${esc(j.fond)}" alt="" ${j.fondPetit ? 'class="petit"' : ''}>` : paysage(j || { titre: 'Borne', systeme: '' }, t, true);
   calque.classList.toggle('fixe', !!f);
   // Fichier disparu ou illisible : le décor habituel revient.
-  calque.querySelector('img,video')?.addEventListener('error', () => { if (f && profil()?.fond === f) { delete profil().fond; sauver(); decor(j); avis("Ce fond d'écran n'a pas pu être lu."); } });
+  calque.querySelector('img,video')?.addEventListener('error', () => { if (f && profil()?.fond === f) { delete profil().fond; sauver(); decor(j); avis("Ce fond d'écran n'a pas pu être lu", '', ICONES.alerte); } });
   $('#decor').append(calque);
   rythme();
   setTimeout(() => { while (calque.previousElementSibling) calque.previousElementSibling.remove(); }, 650);
@@ -354,7 +365,7 @@ async function creerProfil() {
   D.liste.push(p); D.actif = p.id; choisi = null; reprises = {}; sauver().then(chargerReprises);
   while (pile.length) fermer(true);
   eclairer(); aller('accueil');
-  avis(D.liste.length > 1 ? `Bienvenue ${p.nom}. Tes sauvegardes et tes trophées commencent à zéro.` : `Bienvenue ${p.nom}`);
+  avis(`Bienvenue ${p.nom}`, D.liste.length > 1 ? 'Tes sauvegardes et tes trophées commencent à zéro.' : '', ICONES.personne);
 }
 // Même écran pour créer et modifier. Renvoie vrai si la personne valide ; rien n'est changé sinon.
 function editerProfil(p, nouveau) {
@@ -394,7 +405,7 @@ function choisirImage() {
     let choix = null;
     const depuis = async r => {
       if (siDemo(r) || !r) return ok(null);
-      if (r.erreur) { avis(r.erreur); return ok(null); }
+      if (r.erreur) { avis(r.erreur, '', ICONES.alerte); return ok(null); }
       ok(await recadrer(r.donnees));
     };
     const galerie = async (titre, l, vide) => {
@@ -423,7 +434,7 @@ function choisirDans(titre, l) {
 function recadrer(donnees) {
   return new Promise(ok => {
     const image = new Image();
-    image.onerror = () => { avis("Cette image n'a pas pu être lue."); ok(null); };
+    image.onerror = () => { avis("Cette image n'a pas pu être lue", '', ICONES.alerte); ok(null); };
     image.onload = () => {
       let r = null, zoom = 1, x = 0, y = 0;
       const N = 320, base = Math.max(N / image.width, N / image.height);
@@ -505,7 +516,7 @@ async function sauvegardes(id) {
   const quoi = c => c.genre === 'avant' ? 'Avant la première partie suivie par Borne' : c.genre === 'retour' ? 'Avant un retour en arrière' : c.secondes >= 60 ? `Après ${duree(c.secondes)} de jeu` : 'Après une courte partie';
   menu('Sauvegardes', `${j.titre}. Choisis le moment où revenir.`, l.map(c => [moment(+c.id), () => message('Revenir à cette sauvegarde ?', `${moment(+c.id)}. ${quoi(c)}. L'état actuel est copié avant, tu pourras y revenir.${j.systeme === 'ps2' ? ' La carte mémoire contient aussi tes autres jeux PS2 : ils reviendront au même moment.' : ''}`, [['Annuler', () => {}], ['Revenir', async () => {
     const r = await borne.remettre(id, c.id).catch(e => ({ erreur: e.message }));
-    if (r.erreur) message("La sauvegarde n'a pas changé", r.erreur); else avis('Sauvegarde remise en place');
+    if (r.erreur) message("La sauvegarde n'a pas changé", r.erreur); else avis('Sauvegarde remise en place', jeu(id).titre, jeu(id));
   }]]), quoi(c)]));
 }
 const moteurDe = j => { const m = emulateurDe(j); return m && !m.sansImage && ReglagesJeu.CHOIX[m.id] ? m.id : null; };
@@ -525,7 +536,7 @@ function reglagesImage(id) {
       if (Object.keys(neuf).length) tous[id] = neuf; else delete tous[id];
       sauver(); reglagesImage(id);
     }, '', `<em>${r[k] === v ? 'Choisi' : ''}</em>`])), '', `<em>${esc(nomDe(k, r[k]) || (conseil[k] && !r[k] ? `${nomDe(k, conseil[k])} (conseillé)` : "Réglage de l'émulateur"))}</em>`]),
-    ...(Object.keys(r).length ? [['Tout remettre par défaut', () => { delete tous[id]; sauver(); avis('Réglages par défaut remis'); }]] : []),
+    ...(Object.keys(r).length ? [['Tout remettre par défaut', () => { delete tous[id]; sauver(); avis('Réglages par défaut remis', j.titre, j); }]] : []),
   ]);
 }
 
@@ -535,15 +546,15 @@ async function chercherMaj(demandee) {
   const r = await borne.maj().catch(e => ({ erreur: e.message }));
   if (r.demo) return demandee && siDemo(r);
   nouvelle = r;
-  if (r.nouvelle && !enJeu) avis(`La version ${r.version} de Borne est disponible : Réglages, Mises à jour.`);
-  else if (demandee) avis(r.erreur ? 'Impossible de chercher une mise à jour. Vérifie ta connexion à Internet.' : 'Borne est à jour');
+  if (r.nouvelle && !enJeu) avis(`Borne ${r.version} est disponible`, 'Réglages, Mises à jour', ICONES.maj);
+  else if (demandee) r.erreur ? avis('Recherche de mise à jour impossible', 'Vérifie ta connexion à Internet.', ICONES.alerte) : avis('Borne est à jour', '', ICONES.maj);
   if (ecran === 'reglages' && !pile.length) dessiner(true);
 }
 function installerMaj() {
   if (nouvelle.complete) return message(`Version ${nouvelle.version}`, "Cette mise à jour change aussi le moteur de Borne : elle doit être installée à la main, depuis GitHub.");
-  if (enJeu) return avis('Ferme le jeu en cours avant de mettre Borne à jour.');
+  if (enJeu) return avis('Mise à jour impossible', "Ferme d'abord le jeu en cours.", ICONES.alerte);
   message(`Installer la version ${nouvelle.version} ?`, 'Borne se ferme et se rouvre toute seule. Tes jeux, profils et sauvegardes ne changent pas.', [['Annuler', () => {}], ['Installer', async () => {
-    avis('Installation en cours');
+    avis('Installation en cours', 'Borne va se rouvrir toute seule.', ICONES.maj);
     const r = await borne.installerMaj().catch(e => ({ erreur: e.message }));
     if (r.erreur) message("La mise à jour n'est pas installée", r.erreur);
   }]]);
@@ -593,7 +604,7 @@ function choisirFond() {
     if (chemin === null) return;
     const r = await borne.choisirFond(source, chemin).catch(() => ({ erreur: "Le fichier n'a pas pu être copié." }));
     if (siDemo(r) || !r) return;
-    if (r.erreur) return avis(r.erreur);
+    if (r.erreur) return avis(r.erreur, '', ICONES.alerte);
     poser(r);
   });
 }
@@ -609,7 +620,8 @@ async function chercherJaquettes(tout) {
   const r = await borne.chercherJaquettes(!!tout).catch(e => ({ trouvees: 0, panne: e.message }));
   if (!tout || siDemo(r)) return;
   dessiner(true);
-  avis(r.panne ? 'La recherche a échoué. Vérifie ta connexion à Internet.' : r.trouvees ? `${r.trouvees} image${r.trouvees > 1 ? 's' : ''} ajoutée${r.trouvees > 1 ? 's' : ''}` : 'Aucune nouvelle image trouvée');
+  if (r.panne) avis('La recherche a échoué', 'Vérifie ta connexion à Internet.', ICONES.alerte);
+  else avis(r.trouvees ? `${r.trouvees} image${r.trouvees > 1 ? 's' : ''} ajoutée${r.trouvees > 1 ? 's' : ''}` : 'Aucune nouvelle image trouvée', '', ICONES.photo);
 }
 function changerImage(id, fond) {
   const j = jeu(id);
@@ -618,8 +630,8 @@ function changerImage(id, fond) {
     if (chemin === null) return;
     const r = await (fond ? borne.fondJeu : borne.imageJeu)(id, source, chemin);
     if (siDemo(r) || !r) return;
-    if (r.erreur) return avis(r.erreur);
-    Object.assign(j, r); dessiner(true); avis(fond ? 'Fond changé' : 'Image changée');
+    if (r.erreur) return avis(r.erreur, '', ICONES.alerte);
+    Object.assign(j, r); dessiner(true); avis(fond ? 'Fond changé' : 'Image changée', j.titre, j);
   };
   menu(fond ? 'Fond du jeu' : 'Image du jeu', fond ? `${j.titre}. Ton fond d'écran, dans Réglages, ne change pas.` : j.titre, [
     [`Choisir une image sur le ${PC}`, () => poser('fichier'), 'JPG, PNG, WebP, GIF ou BMP'],
@@ -633,7 +645,7 @@ async function nouveauDossier(avec) {
   if (!nom) return;
   const d = { id: nouvelId(), nom: nom.slice(0, 32), jeux: avec ? [avec] : [] };
   profil().dossiers.push(d); sauver();
-  if (avec) { avis(`Ajouté à ${d.nom}`); dessiner(true); } else { aller('biblio', 'd:' + d.id); remplir(d.id); }
+  if (avec) { avis(`Ajouté à ${d.nom}`, jeu(avec)?.titre, jeu(avec) || ICONES.dossier); dessiner(true); } else { aller('biblio', 'd:' + d.id); remplir(d.id); }
 }
 function remplir(id) {
   const d = profil().dossiers.find(x => x.id === id);
@@ -661,7 +673,7 @@ function favori(id) {
   if (!j) return;
   const oui = !p.favoris.includes(id);
   p.favoris = oui ? [...p.favoris, id] : p.favoris.filter(x => x !== id);
-  sauver(); avis(oui ? `${j.titre} est dans tes favoris` : `${j.titre} n'est plus dans tes favoris`);
+  sauver(); avis(oui ? 'Ajouté aux favoris' : 'Retiré des favoris', j.titre, j);
   if (filtre === 'favoris' && ecran === 'biblio') dessiner(true);
 }
 function options(id) {
@@ -671,7 +683,7 @@ function options(id) {
     ...(reprisePrete(j) && enJeu !== id ? [['Reprendre la partie en veille', () => lancer(id), quand(reprisePrete(j).date)], ['Démarrer normalement', () => message('Démarrer normalement ?', 'Le jeu repart du début, avec tes sauvegardes. La partie en veille sera effacée après une minute de jeu.', [['Annuler', () => {}], ['Démarrer', () => lancer(id, true)]])]] : [['Jouer', () => lancer(id)]]),
     [p.favoris.includes(id) ? 'Retirer des favoris' : 'Ajouter aux favoris', () => favori(id)],
     ['Ranger dans un dossier', () => menu('Ranger dans un dossier', j.titre, [
-      ...p.dossiers.map(d => { const dedans = d.jeux.includes(id); return [d.nom, () => { d.jeux = dedans ? d.jeux.filter(x => x !== id) : [...d.jeux, id]; sauver(); avis(dedans ? `Retiré de ${d.nom}` : `Ajouté à ${d.nom}`); dessiner(true); }, '', `<em>${dedans ? 'Retirer' : ''}</em>`]; }),
+      ...p.dossiers.map(d => { const dedans = d.jeux.includes(id); return [d.nom, () => { d.jeux = dedans ? d.jeux.filter(x => x !== id) : [...d.jeux, id]; sauver(); avis(dedans ? `Retiré de ${d.nom}` : `Ajouté à ${d.nom}`, j.titre, j); dessiner(true); }, '', `<em>${dedans ? 'Retirer' : ''}</em>`]; }),
       ['Nouveau dossier', () => nouveauDossier(id)]])],
     ['Sauvegardes', () => sauvegardes(id), 'Revenir à une partie précédente'],
     ...(sys(j.systeme).prets?.length > 1 ? [['Émulateur', () => choisirMoteurJeu(id), emulateurDe(j).nom]] : []),
@@ -733,10 +745,10 @@ const PAUSE = {
     if (infosPause.capture) return captures();
     const r = await borne.enregistrerCapture().catch(() => null);
     if (siDemo(r)) return;
-    if (!r) return avis("La capture n'a pas pu être enregistrée.");
+    if (!r) return avis("La capture n'a pas pu être enregistrée", '', ICONES.alerte);
     infosPause.capture = true;
     ecranJeu.querySelector('[data-p=capture] small').textContent = 'Enregistrée';
-    avis(borne.mac ? 'Capture enregistrée dans ton dossier personnel, Borne, Captures' : 'Capture enregistrée dans Documents, Borne, Captures');
+    avis('Capture enregistrée', borne.mac ? 'Dossier personnel, Borne, Captures' : 'Documents, Borne, Captures', ICONES.photo);
   },
   accueil: () => quitterMenu(() => aller('accueil')), web: () => quitterMenu(() => aller('web')), reglages: () => quitterMenu(() => aller('reglages')),
   profil: () => gererProfil(), fiche: () => ficheJeu(), captures: () => captures(), son: () => son(), alimentation: () => alimentation(),
@@ -864,7 +876,7 @@ function suivreBatterie() {
     if (charge) { e.innerHTML = `${pile_(charge)}${charge.approche ? '' : `<b>${charge.niveau} %</b>`}`; e.setAttribute('aria-label', `Manette : ${texteBatterie(charge)}`); }
     if (enPause && ecranJeu) ecranJeu.querySelector('.manette-pause')?.replaceChildren(...charge ? [Object.assign(document.createElement('span'), { innerHTML: `${pile_(charge)}Manette : ${texteBatterie(charge)}` })] : []);
     const basse = charge && !charge.charge && charge.niveau <= 15;
-    if (basse && !alertee) { alertee = true; avis('La batterie de la manette est presque vide. Pense à la brancher.'); } else if (charge && (charge.charge || charge.niveau > 25)) alertee = false;
+    if (basse && !alertee) { alertee = true; avis('Batterie de la manette faible', 'Pense à la brancher.', ICONES.manette); } else if (charge && (charge.charge || charge.niveau > 25)) alertee = false;
   }).catch(() => {});
 }
 const BOUTONS = [['Croix', 'A'], ['Rond', 'B'], ['Carré', 'X'], ['Triangle', 'Y'], ['L1', 'LB'], ['R1', 'RB'], ['L2', 'LT'], ['R2', 'RT'], ['Share', 'Affichage'], ['Options', 'Menu'], ['L3', 'Stick gauche'], ['R3', 'Stick droit'], ['Haut', 'Haut'], ['Bas', 'Bas'], ['Gauche', 'Gauche'], ['Droite', 'Droite'], ['PS', 'Xbox']];
@@ -904,7 +916,7 @@ async function chercherVersions() {
   const l = Object.entries(versionsMoteurs).filter(([id, v]) => v.nouvelle && D.versionsVues?.[id] !== v.nouvelle);
   if (l.length && !enJeu) {
     const nom = id => etat.systemes.find(s => s.pret?.id === id)?.pret.nom || id;
-    avis(l.length === 1 ? `${nom(l[0][0])} ${l[0][1].nouvelle} est disponible : Réglages, Émulateurs.` : `${l.length} émulateurs ont une nouvelle version : Réglages, Émulateurs.`);
+    avis(l.length === 1 ? `${nom(l[0][0])} ${l[0][1].nouvelle} est disponible` : `${l.length} émulateurs ont une nouvelle version`, 'Réglages, Émulateurs', ICONES.puce);
     D.versionsVues = { ...D.versionsVues, ...Object.fromEntries(l.map(([id, v]) => [id, v.nouvelle])) }; sauver();
   }
   if (ecran === 'reglages' && !pile.length) dessiner(true);
@@ -1022,7 +1034,7 @@ borne.sur('fin', async r => {
   if (apres) return lancer(apres);
   if (r.erreur) message('Le jeu s\'est arrêté', r.erreur);
   else if (r.note) message('Partie en veille', r.note);
-  else if (r.veille) avis('Partie mise en veille');
+  else if (r.veille) avis('Partie mise en veille', jeu(id)?.titre, jeu(id));
 });
 function moteur(id) {
   const s = sys(id), c = s.conseil;
@@ -1071,7 +1083,7 @@ const ACTIONS = {
   theme: () => choisirTheme(), maj: () => chercherMaj(true),
   vibrations: () => { const p = profil(); p.vibrations = p.vibrations === false; sauver(); dessiner(true); },
   fond: () => choisirFond(),
-  jaquettes: () => { avis('Recherche des images'); chercherJaquettes(true); },
+  jaquettes: () => { avis('Recherche des images', '', ICONES.photo); chercherJaquettes(true); },
   conseils: () => { const p = profil(); p.conseils = !p.conseils; sauver(); dessiner(true); },
   animations: () => { const p = profil(); p.animations = !anime(); sauver(); dessiner(true); },
   effacer: () => message('Effacer les données du navigateur ?', 'Tu seras déconnecté des sites.', [['Annuler', () => {}], ['Effacer', async () => { if (!siDemo(await borne.effacerNavigation())) avis('Données effacées'); }]]),
