@@ -1,8 +1,10 @@
 {
- "version": "0.17.0",
- "sha256": "a87409bde4cd984f68e70f57ee9f9134901f531053d7dc8f0959ed1728e7320d",
+ "version": "0.17.1",
+ "sha256": "16adb3b32b77449afd0013fc23c8485e5cadb545818e1fb6b7ed0843eff799d4",
  "electron": "45.8.2",
  "notes": [
-  "PS Vita : les jeux installés dans Vita3K apparaissent sur l'accueil"
+  "PSP : mise en veille, sauvegardes par profil et réglages d'image",
+  "Batterie de la manette à l'écran, et page pour la tester",
+  "Borne prévient quand un émulateur a une nouvelle version"
  ]
 }
