@@ -1,0 +1,11 @@
+{
+ "version": "0.15.0",
+ "sha256": "c2a4f435e31e2d7a228ef8099a0e20b6dbdef8aa09d287539fbfc52b1aaeb748",
+ "electron": "45.8.2",
+ "notes": [
+  "Fonds animés plus légers, calculés par la carte graphique",
+  "Sons des menus et musique d'accueil",
+  "Sept couleurs de thème",
+  "Mise à jour en un bouton"
+ ]
+}
