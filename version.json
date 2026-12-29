@@ -1,0 +1,9 @@
+{
+ "version": "0.18.1",
+ "sha256": "f36606b361f0e02052a271a4c8f8c33b3af68831a07d4e531d4a2d03b80718ed",
+ "electron": "45.8.2",
+ "notes": [
+  "Borne prévient quand un émulateur se referme aussitôt",
+  "Mac : la question de macOS sur Documents arrive avant le jeu"
+ ]
+}
