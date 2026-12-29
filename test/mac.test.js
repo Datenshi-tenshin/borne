@@ -92,3 +92,25 @@ test('Mac : Dolphin se ferme sans poser de question', () => {
   assert.deepEqual(B.commande({ type: 'app', id: 'dolphin', exe: '/x/Dolphin' }, 'jeu.wbfs')[1].slice(-3), ['-b', '-e', 'jeu.wbfs']);
   assert.ok(B.commande({ type: 'app', id: 'dolphin', exe: '/x/Dolphin' }, 'jeu.wbfs')[1].includes('Dolphin.Interface.ConfirmStop=False'));
 });
+test('DS : la partie la plus récente choisit le cœur, sauf si la personne a choisi', () => {
+  const s = B.etatMoteurs({ dossierMoteurs: moteurs }).find(x => x.id === 'nds');
+  assert.equal(s.pret, null); // aucun cœur DS posé
+  const coeurs = path.join(soutien, 'RetroArch', 'cores'), saves = path.join(maison, 'saves');
+  for (const c of ['melonds', 'noods']) poser(path.join(coeurs, `${c}_libretro.dylib`));
+  const nds = B.etatMoteurs({ dossierMoteurs: moteurs }).find(x => x.id === 'nds'), cle = (jeu, choix, d = saves) => B.moteurPour(nds, jeu, choix, d).cle;
+  assert.deepEqual(nds.prets.map(p => p.cle), ['core:melonds', 'core:noods']);
+  assert.equal(cle('/j/Jeu (France).nds'), 'core:melonds');
+  const noods = poser(path.join(saves, 'NooDS', 'Jeu (France).sav'), 'x');
+  assert.equal(cle('/j/Jeu (France).nds'), 'core:noods');
+  assert.equal(cle('/j/Jeu (France).nds', undefined, null), 'core:melonds');
+  const melon = poser(path.join(saves, 'melonDS', 'Jeu (France).sav'), 'x');
+  fs.utimesSync(noods, 100, 100); fs.utimesSync(melon, 200, 200);
+  assert.equal(cle('/j/Jeu (France).nds'), 'core:melonds');
+  assert.equal(cle('/j/Jeu (France).nds', 'core:noods'), 'core:noods');
+  assert.equal(cle('/j/Jeu (France).nds', 'core:absent'), 'core:melonds');
+});
+test('Mac : version lue dans l\'application', async () => {
+  const F = require('../src/fenetres');
+  poser(path.join(maison, 'v', 'RPCS3.app', 'Contents', 'Info.plist'), '<key>CFBundleShortVersionString</key>\n<string>0.0.43</string><key>CFBundleVersion</key><string>20662</string>');
+  assert.equal(await F.version(path.join(maison, 'v', 'RPCS3.app', 'Contents', 'MacOS', 'rpcs3')), '0.0.43-20662');
+});

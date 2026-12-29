@@ -174,16 +174,18 @@ function etatMoteurs(options) {
   const apps = {};
   const app = id => (id in apps ? apps[id] : (apps[id] = trouverApp(id, options)));
   return SYSTEMES.map(s => {
-    let pret = null;
+    // Le premier sert d'office ; les autres peuvent être choisis pour un jeu.
+    const prets = [];
     for (const m of s.moteurs) {
       const [type, nom] = m.split(':');
+      let pret = null;
       if (type === 'systeme') pret = { type, nom: MAC ? 'macOS' : 'Windows' };
       else if (type === 'app' && app(nom)) pret = { type, id: nom, nom: APPS[nom].nom, exe: app(nom) };
       else if (type === 'core' && app('retroarch')) {
         const coeur = trouverCoeur(nom, app('retroarch'));
         if (coeur) pret = { type, id: 'retroarch', nom: `RetroArch, cœur ${nom}`, exe: app('retroarch'), coeur };
       }
-      if (pret) break;
+      if (pret) prets.push({ ...pret, cle: m });
     }
     const [type, nom] = s.moteurs[0].split(':');
     const appId = type === 'app' ? nom : 'retroarch';
@@ -191,8 +193,22 @@ function etatMoteurs(options) {
       id: appId, nom: APPS[appId].nom, site: APPS[appId].site,
       coeur: type === 'core' ? nom : null, installe: !!app(appId), absent: MAC && !APPS[appId].mac.length,
     };
-    return { id: s.id, nom: s.nom, teinte: s.teinte, support: s.support, installes: !!s.installes, note: s.note || null, pret, conseil };
+    return { id: s.id, nom: s.nom, teinte: s.teinte, support: s.support, installes: !!s.installes, note: s.note || null, pret: prets[0] || null, prets, conseil };
   });
+}
+
+// Dossier où RetroArch range les sauvegardes de chaque cœur DS.
+const DOSSIERS_COEURS = { 'core:melondsds': 'melonDS DS', 'core:melonds': 'melonDS', 'core:noods': 'NooDS', 'core:desmume': 'DeSmuME' };
+// L'émulateur d'un jeu : celui choisi par la personne, sinon celui où se trouve sa partie la plus récente, sinon le premier.
+function moteurPour(systeme, jeu, choix, sauvegardes) {
+  const choisi = systeme.prets.find(p => p.cle === choix);
+  if (choisi) return choisi;
+  const nom = path.basename(jeu, path.extname(jeu));
+  let mieux = null, date = 0;
+  if (sauvegardes) for (const p of systeme.prets) for (const ext of DOSSIERS_COEURS[p.cle] ? ['sav', 'srm', 'dsv'] : []) {
+    try { const s = fs.statSync(path.join(sauvegardes, DOSSIERS_COEURS[p.cle], `${nom}.${ext}`)); if (s.size && s.mtimeMs > date) { date = s.mtimeMs; mieux = p; } } catch { /* pas de partie ici */ }
+  }
+  return mieux || systeme.pret;
 }
 
 function commande(moteur, jeu, configRetroarch) {
@@ -202,4 +218,4 @@ function commande(moteur, jeu, configRetroarch) {
   return [moteur.exe, [...(MAC && APPS[moteur.id].argsMac || []), ...APPS[moteur.id].args].map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
 }
 
-module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe };
+module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe, moteurPour };

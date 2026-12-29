@@ -18,6 +18,7 @@ const C = require('./copies');
 const maj = require('./maj');
 const R = require('./reprise');
 const vita = require('./vita');
+const versions = require('./versions');
 const os = require('node:os');
 
 const MAC = process.platform === 'darwin';
@@ -84,13 +85,22 @@ function preparer() {
 function analyser() {
   systemes = B.etatMoteurs({ dossierMoteurs: MOTEURS, choix: config.moteurs });
   jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE, systemes.find(s => s.id === 'psvita').pret?.exe);
-  if (MAC) for (const { pret } of systemes) if (pret) {
+  if (MAC) for (const pret of systemes.flatMap(s => s.prets)) {
     const reglable = pret.id !== 'pcsx2' || image.accepteReglages(pret.exe);
     Object.assign(pret, { sansImage: !reglable, sansVeille: pret.id !== 'pcsx2' || !reglable });
   }
   jeux.forEach(habiller);
+  choisirMoteurs();
   return { jeux, systemes, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
 }
+
+// Un jeu DS s'ouvre avec le cœur où se trouve sa partie, et un émulateur peut être choisi à la main pour chaque jeu.
+function moteurDe(jeu) {
+  const s = systemes.find(x => x.id === jeu.systeme), ra = s.prets.find(p => p.id === 'retroarch');
+  const racine = ra && s.prets.length > 1 ? racineSauvegardes(ra) : null;
+  return B.moteurPour(s, jeu.id, config.moteurParJeu?.[jeu.id], racine);
+}
+function choisirMoteurs() { for (const j of jeux) { j.moteur = moteurDe(j)?.cle || null; j.moteurChoisi = config.moteurParJeu?.[j.id] || null; } }
 
 // Le premier profil garde les sauvegardes, captures et connexions qui existaient avant les autres.
 function suivreProfils(p) {
@@ -260,7 +270,7 @@ const racineSauvegardes = (moteur, utilisateur) => P.racineSauvegardes(moteur.id
 async function remettre(id, copie) {
   if (enCours) return { erreur: 'Ferme le jeu en cours avant de revenir en arrière.' };
   await rangement;
-  const jeu = jeux.find(j => j.id === id), moteur = jeu && systemes.find(s => s.id === jeu.systeme).pret;
+  const jeu = jeux.find(j => j.id === id), moteur = jeu && moteurDe(jeu);
   if (!moteur?.exe) return { erreur: "L'émulateur de ce jeu est introuvable." };
   try {
     echange.rendre();
@@ -276,13 +286,13 @@ async function lancer(id, manette = {}) {
   if (enCours) return { erreur: 'Un jeu est déjà en cours.' };
   const jeu = jeux.find(j => j.id === id);
   if (!jeu || !fs.existsSync(jeu.id)) return { erreur: 'Ce fichier est introuvable. Relance une analyse de la bibliothèque.' };
-  const moteur = systemes.find(s => s.id === jeu.systeme).pret;
+  const moteur = moteurDe(jeu);
   if (!moteur) return { moteurManquant: jeu.systeme };
   if (moteur.type === 'systeme') {
     const erreur = await shell.openPath(jeu.id);
     return erreur ? { erreur } : { externe: true };
   }
-  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
+  fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG + (manette.vibrations === false ? 'input_rumble_gain = "0"\n' : '') + (MAC && moteur.cle === 'core:noods' ? 'microphone_enable = "false"\n' : '') + (autre(profil) ? dossiersRetroArch(profil) : '') + image.retroarch(manette.image));
   let fichier = jeu.id;
   const double = path.join(CACHE, '3ds');
   if (jeu.systeme === '3ds') try { fichier = corriger(jeu.id, double) || jeu.id; } catch (e) { console.warn('Jeu 3DS :', e.message); }
@@ -520,7 +530,7 @@ async function veille() {
     reprendre();
     await attendre(500);
     enfant.veille = true;
-    const demande = s.moteur === 'pcsx2' ? F.demanderFermeture(enfant.pid) : await F.touches(enfant.pid, s.moteur === 'rpcs3' ? [0x11, 0x53] : [0x11, 0x10, 0x78]);
+    const demande = s.moteur === 'pcsx2' ? F.demanderFermeture(enfant.pid) : await F.touches(enfant.pid, { rpcs3: [0x11, 0x53], azahar: [0x11, 0x10, 0x78], ppsspp: [0x71] }[s.moteur]);
     for (let i = 0, avant = null; demande && i < 80 && enCours === enfant; i++) {
       await attendre(250);
       if (s.moteur === 'pcsx2') continue; // il se ferme de lui-même
@@ -580,6 +590,21 @@ function poignees() {
   sur('arreter', arreter);
   sur('veille', veille);
   sur('reprises', () => reprises.liste(profil.id));
+  // Émulateur d'un jeu précis ; sans choix, Borne décide.
+  sur('moteurJeu', (id, cle) => {
+    const jeu = jeux.find(j => j.id === id), s = jeu && systemes.find(x => x.id === jeu.systeme);
+    if (!s || (cle && !s.prets.some(p => p.cle === cle))) return null;
+    config.moteurParJeu ||= {};
+    if (cle) config.moteurParJeu[id] = cle; else delete config.moteurParJeu[id];
+    ecrire(CONFIG, config);
+    choisirMoteurs();
+    return { jeux };
+  });
+  sur('versions', async () => {
+    const l = systemes.flatMap(s => (s.pret?.type === 'app' && versions.SOURCES[s.pret.id] ? [s.pret] : []));
+    return versions.verifier(Object.fromEntries(await Promise.all(l.map(async m => [m.id, versions.dansJournal(m.id, m.exe) || await F.version(m.exe)]))), CACHE, net.fetch);
+  });
+  sur('batterieXbox', () => F.batterieXbox());
   sur('pause', pause);
   sur('reprendre', reprendre);
   sur('chercherJaquettes', chercherJaquettes);

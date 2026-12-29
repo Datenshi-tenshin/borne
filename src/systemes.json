@@ -13,7 +13,7 @@
  {"id":"gb","nom":"Game Boy","teinte":84,"support":"cartouche","ext":["gb","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gbc","nom":"Game Boy Color","teinte":320,"support":"cartouche","ext":["gbc","zip"],"moteurs":["core:gambatte","core:mgba"]},
  {"id":"gba","nom":"Game Boy Advance","teinte":246,"support":"cartouche","ext":["gba","zip"],"moteurs":["core:mgba"]},
- {"id":"nds","nom":"Nintendo DS","teinte":212,"support":"cartouche","ext":["nds"],"moteurs":["core:melondsds","core:melonds","core:desmume"]},
+ {"id":"nds","nom":"Nintendo DS","teinte":212,"support":"cartouche","ext":["nds"],"moteurs":["core:melondsds","core:melonds","core:noods","core:desmume"]},
  {"id":"3ds","nom":"Nintendo 3DS","alias":["n3ds"],"teinte":178,"support":"cartouche","ext":["3ds","cci","cxi","3dsx"],"moteurs":["app:azahar","core:azahar","core:citra"]},
  {"id":"switch","nom":"Nintendo Switch","alias":["ns"],"teinte":2,"support":"cartouche","ext":["nsp","xci","nro"],"moteurs":["app:eden"],"note":"Eden a besoin des clés et du firmware de ta propre console."},
  {"id":"mastersystem","nom":"Master System","alias":["sms"],"teinte":356,"support":"cartouche","ext":["sms","zip"],"moteurs":["core:genesis_plus_gx"]},

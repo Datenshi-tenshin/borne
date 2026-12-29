@@ -242,3 +242,10 @@ body[data-vue=accueil] #decor .calque:not(.fixe)::after{background:linear-gradie
 body[data-vue=biblio] #decor .calque:not(.fixe)::after{background:hsl(var(--t) calc(38%*var(--s)) 8%/.72)}
 .rond{flex:none;width:30px;height:30px;border-radius:50%;box-shadow:inset 0 0 0 2px hsl(0 0% 100%/.35)}.rond.auto{background:conic-gradient(hsl(8 62% 50%),hsl(48 62% 50%),hsl(150 62% 45%),hsl(214 62% 50%),hsl(300 62% 50%),hsl(8 62% 50%))!important}
 .choix p{margin:0;padding:3px 22px;color:var(--doux)}
+
+/* Batterie et test de la manette */
+#batterie{display:flex;align-items:center;gap:8px}#batterie svg{width:28px;height:14px}#batterie b{font-weight:500;font-size:.9em}
+.manette-pause span{display:inline-flex;align-items:center;gap:10px}.manette-pause svg{width:28px;height:14px}
+.essai{width:min(760px,calc(100% - 32px))}.sticks{display:flex;justify-content:center;gap:clamp(30px,8vw,90px);margin:18px 0;text-align:center}.sticks b,.sticks small{display:block}
+.rose{display:grid;place-items:center;width:124px;height:124px;border-radius:50%;margin:0 auto 8px;background:hsl(0 0% 100%/.08);box-shadow:inset 0 0 0 2px hsl(0 0% 100%/.2)}.rose i{width:34px;height:34px;border-radius:50%;background:var(--encre)}
+.touches-test{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.touches-test span{padding:6px 14px;border-radius:16px;background:hsl(0 0% 100%/.08)}.touches-test .vu{background:hsl(150 45% 38%/.6)}.touches-test .la{background:var(--encre);color:#111827}
