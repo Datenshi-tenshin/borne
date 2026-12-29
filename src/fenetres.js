@@ -57,6 +57,21 @@ if (process.platform === 'darwin') {
           return max;
         } finally { liberer(l); }
       },
+      // Place de la plus grande fenêtre à l'écran : elle change tant que macOS fait glisser les bureaux.
+      cadre: pid => {
+        const l = listeFenetres(1, 0);
+        if (!l) return null;
+        try {
+          let max = 0, ou = null;
+          for (let i = 0, n = Number(combien(l, sel('count'))); i < n; i++) {
+            const f = rang(l, sel('objectAtIndex:'), i);
+            if (nombre(f, 'kCGWindowOwnerPID') !== pid) continue;
+            const b = valeur(f, 'kCGWindowBounds'), s = nombre(b, 'Width') * nombre(b, 'Height');
+            if (s > max) { max = s; ou = `${nombre(b, 'X')},${nombre(b, 'Y')}`; }
+          }
+          return ou;
+        } finally { liberer(l); }
+      },
       devant: () => { const a = objet(objet(classe('NSWorkspace'), sel('sharedWorkspace')), sel('frontmostApplication')); return a ? entier(a, sel('processIdentifier')) : null; },
       activer: pid => {
         const a = appli(pid);
@@ -74,6 +89,7 @@ function affichage(pid) {
   if (!m || m.surface(pid, false) < 30000) return 'absente';
   return m.surface(pid, true) >= 30000 && m.devant() === pid ? 'visible' : 'ailleurs';
 }
+const cadre = pid => (m ? m.cadre(pid) : null);
 const osascript = (...lignes) => execFile('/usr/bin/osascript', lignes.flatMap(l => ['-e', l]), e => { if (e) console.warn('osascript :', e.message); });
 
 function surProcessus(pid, action) {
@@ -188,4 +204,4 @@ const version = exe => new Promise(ok => {
   require('node:child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$v=(Get-Item -LiteralPath $env:BORNE_EXE).VersionInfo; $v.ProductVersion; $v.FileVersion'], { env: { ...process.env, BORNE_EXE: exe }, windowsHide: true, timeout: 15000 }, (e, s) => ok(e ? null : s.trim().split(/\r?\n/).find(l => /\d+\.\d+/.test(l)) || null));
 });
 
-module.exports = { affichage, eteindreMac, batterieXbox, version, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };
+module.exports = { affichage, cadre, eteindreMac, batterieXbox, version, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };

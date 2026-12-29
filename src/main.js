@@ -382,19 +382,31 @@ function montrerBorne() {
   if (MAC) app.focus({ steal: true });
   win.focus();
 }
+// Ramène Borne à l'écran et attend la fin du glissement des bureaux : macOS ignore le jeu tant qu'il dure.
+async function borneAffichee(enfant) {
+  montrerBorne();
+  for (let j = 0, avant = null, calme = 0; j < 25 && calme < 3; j++) {
+    await attendre(200);
+    if (enCours !== enfant || enPause) return false;
+    const c = F.fenetreDevant() === process.pid ? F.cadre(process.pid) : null;
+    calme = c && c === avant ? calme + 1 : 0;
+    avant = c;
+  }
+  return true;
+}
 // Un émulateur lancé par Borne n'est pas mis devant par macOS. Son plein écran ouvre un autre bureau, parfois après coup :
 // on attend que sa fenêtre existe, puis on vérifie qu'elle est vraiment à l'écran.
 async function mettreDevant(enfant) {
-  for (let i = 0, vue = 0, essai = -9; i < 120 && enCours === enfant && vue < 4; i++) {
+  for (let i = 0, vue = 0, essai = -9, tours = 0; i < 120 && enCours === enfant && vue < 4 && tours < 8; i++) {
     await attendre(500);
     if (enCours !== enfant || enPause) { vue = 0; continue; }
     const ou = F.affichage(enfant.pid);
     if (ou === 'visible') { vue++; continue; }
     vue = 0;
     if (ou === 'absente' || i - essai < 5) continue;
-    essai = i;
-    // Déjà actif sans être visible : macOS ne change de bureau que si une autre application passe devant entre-temps.
-    if (F.fenetreDevant() === enfant.pid) { montrerBorne(); await attendre(900); if (enCours !== enfant || enPause) continue; }
+    essai = i; tours++;
+    // Seule l'application active peut céder sa place, et macOS ne change de bureau que si une autre passe devant entre-temps.
+    if (F.fenetreDevant() !== process.pid && !(await borneAffichee(enfant))) continue;
     F.premierPlan(enfant.pid);
   }
 }
@@ -649,7 +661,7 @@ function poignees() {
     ecrire(CONFIG, config);
     return analyser();
   });
-  sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); win.setFullScreen(!!v); });
+  sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); pleinEcran(!!v); });
   sur('effacerNavigation', async () => {
     const s = session.fromPartition(partitionDe(profil));
     await s.clearStorageData();
@@ -708,12 +720,15 @@ const menuMac = () => Menu.buildFromTemplate([
   { label: 'Fenêtre', submenu: [{ role: 'minimize', label: 'Réduire' }, { label: 'Plein écran', accelerator: 'Control+Command+F', click: () => envoyer('pleinEcran') }] },
 ]);
 
+// Sur Mac, Borne n'ouvre pas de bureau à part : macOS perdrait le jeu en glissant de l'un à l'autre.
+const pleinEcran = v => (MAC ? win.setSimpleFullScreen(v) : win.setFullScreen(v));
 function creerFenetre() {
   win = new BrowserWindow({
     width: 1280, height: 720, minWidth: 720, minHeight: 480, backgroundColor: '#0a0d14', title: 'Borne',
-    icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: config.pleinEcran && !process.argv.includes('--fenetre'),
+    icon: path.join(__dirname, '..', 'ui', 'icone.png'), fullscreen: !MAC && config.pleinEcran && !process.argv.includes('--fenetre'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), webviewTag: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' },
   });
+  if (MAC && config.pleinEcran && !process.argv.includes('--fenetre')) pleinEcran(true);
   win.loadFile(PAGE);
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -755,6 +770,10 @@ else {
   });
   if (MAC) app.on('activate', () => { if (win && !win.isDestroyed() && !win.isVisible()) win.show(); });
   // Ne jamais laisser un jeu gelé derrière soi.
-  app.on('before-quit', () => { if (enCours && enPause) F.degeler(enCours.pid); });
+  app.on('before-quit', () => {
+    if (enCours && enPause) F.degeler(enCours.pid);
+    // Dans ce mode, macOS refuse de fermer la fenêtre, et Borne resterait ouverte.
+    if (MAC && win && !win.isDestroyed() && win.isSimpleFullScreen()) pleinEcran(false);
+  });
   app.on('window-all-closed', () => app.quit());
 }
