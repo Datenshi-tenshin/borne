@@ -49,8 +49,9 @@ function rythme() {
 
 /* ---------- Décor et barre ---------- */
 let decorCle, toileFond = null;
+// Un jeu montre toujours son propre fond ; partout ailleurs, c'est le fond d'écran du profil.
 function decor(j) {
-  const f = profil()?.fond;
+  const f = j?.fond ? null : profil()?.fond;
   document.body.classList.toggle('fond-perso', !!f);
   const cle = f ? JSON.stringify(f) : j ? `${j.id}|${j.fond}` : 'neutre';
   if (cle === decorCle) return;
@@ -139,7 +140,7 @@ function fiche() {
     return;
   }
   const d = p?.dossiers.find(x => 'd:' + x.id === choisi);
-  if (d) decor(jouables(d.jeux)[0] || null); else decor(null);
+  decor(null);
   const [titre, texte, a, b] = d ? [d.nom, `Dossier de ${jouables(d.jeux).length} jeu${jouables(d.jeux).length > 1 ? 'x' : ''}`, 'dossier', 'Ouvrir'] : {
     web: ['Navigateur', 'Recherche avec DuckDuckGo, sans quitter la console.', 'web', 'Ouvrir'],
     nouveau: ['Nouveau dossier', 'Range tes jeux comme tu veux : par série, par humeur, par joueur.', 'nouveau', 'Créer'],
@@ -178,7 +179,7 @@ const RUBRIQUES = {
   profils: ['Profils', ICONES.personne, () => option('gererProfil', 'Mon profil', 'Nom, image et couleur', profil()?.nom) + option('activite', 'Mes parties', 'Temps de jeu et dernières parties') + option('profils', 'Changer de profil', '', `${D.liste.length} sur ${PROFILS_MAX}`)],
   jeux: ['Jeux', ICONES.jeux, () => option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', '', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam') + option('ouvrirJeux', 'Ouvrir le dossier des jeux', etat.dossierJeux)
     + (etat.sources.length ? '<h3>Emplacements ajoutés</h3>' + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join('') : '')],
-  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", 'Fonds animés, image ou vidéo', nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
+  ecran: ['Écran et affichage', ICONES.ecran, () => option('fond', "Fond d'écran", "En dehors des jeux : animé, image ou vidéo", nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()) + interrupteur('pleinEcran', 'Plein écran', '', etat.pleinEcran)],
   son: ['Son', ICONES.son, () => option('son', 'Volume du PC', 'Monter, baisser ou couper le son')],
   manette: ['Manette', ICONES.manette, () => option('luminosite', 'Luminosité de la manette', 'Barre lumineuse des manettes PlayStation', nomLumiere()) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)],
   emulateurs: ['Émulateurs', ICONES.puce, () => [...etat.systemes].sort((a, b) => !!b.pret - !!a.pret).map(x => ligne('moteur', x.nom, x.pret ? x.pret.nom : `Il manque ${x.conseil.nom}${x.conseil.coeur && x.conseil.installe ? `, cœur ${x.conseil.coeur}` : ''}`, `<em class="${x.pret ? 'ok' : ''}">${x.pret ? 'Prêt' : 'À installer'}</em>`, `data-id="${x.id}" data-cle="m:${x.id}"`)).join('')],
@@ -499,12 +500,12 @@ function reglagesImage(id) {
 }
 
 /* ---------- Fond d'écran ---------- */
-const nomFond = () => { const f = profil()?.fond; return !f ? 'Selon le jeu' : f.type === 'anime' ? Fonds.SCENES[f.scene]?.nom ?? '' : f.type === 'video' ? 'Ma vidéo' : 'Mon image'; };
+const nomFond = () => { const f = profil()?.fond; return !f ? 'Par défaut' : f.type === 'anime' ? Fonds.SCENES[f.scene]?.nom ?? '' : f.type === 'video' ? 'Ma vidéo' : 'Mon image'; };
 function choisirFond() {
   const p = profil();
   let teinte = p.fond?.teinte ?? p.teinte ?? 214;
-  const e = ouvrir(`<div class="panneau menu liste fonds"><h1>Fond d'écran</h1><p>Il change tout de suite derrière ce menu.</p>
-  <div class="vignettes"><button data-f=""><span class="vig">${paysage({ titre: 'Borne', systeme: '' }, 222)}</span>Selon le jeu</button>${Object.entries(Fonds.SCENES).map(([k, s]) => `<button data-f="${k}"><canvas class="vig" width="240" height="135"></canvas>${s.nom}</button>`).join('')}</div>
+  const e = ouvrir(`<div class="panneau menu liste fonds"><h1>Fond d'écran</h1><p>Il s'affiche partout sauf sur un jeu, qui garde son propre fond.</p>
+  <div class="vignettes"><button data-f=""><span class="vig">${paysage({ titre: 'Borne', systeme: '' }, 222)}</span>Par défaut</button>${Object.entries(Fonds.SCENES).map(([k, s]) => `<button data-f="${k}"><canvas class="vig" width="240" height="135"></canvas>${s.nom}</button>`).join('')}</div>
   <h2>Couleur des fonds animés</h2><div class="avatars couleurs">${TEINTES.map((t, i) => `<button data-c="${t}" aria-label="Couleur ${i + 1}" style="background:hsl(${t} 62% 46%)"></button>`).join('')}</div>
   <h2>À toi</h2>${ligne('', 'Image ou vidéo du PC', 'JPG, PNG, GIF, MP4, WebM', '', 'data-s="fichier"')}${ligne('', 'Une capture d\'écran', 'Prise depuis le menu pause', '', 'data-s="capture"')}
   <button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(true); } });
@@ -514,7 +515,7 @@ function choisirFond() {
     e.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.c === teinte));
   };
   const colorer = () => e.querySelectorAll('[data-f] canvas').forEach(c => Fonds.vignette(c, c.parentNode.dataset.f, teinte));
-  const poser = f => { if (f) p.fond = f; else delete p.fond; decor(jeu(choisi) || null); montrer(); sauver(); };
+  const poser = f => { if (f) p.fond = f; else delete p.fond; decor(null); montrer(); sauver(); };
   colorer(); montrer();
   (e.querySelector('[data-f][aria-pressed=true]') || e.querySelector('[data-f]')).focus();
   e.addEventListener('click', async ev => {
@@ -562,7 +563,7 @@ function changerImage(id, fond) {
     if (r.erreur) return avis(r.erreur);
     Object.assign(j, r); dessiner(true); avis(fond ? 'Fond changé' : 'Image changée');
   };
-  menu(fond ? 'Fond du jeu' : 'Image du jeu', fond && profil().fond ? `${j.titre}. Ton fond d'écran passe avant : choisis « Selon le jeu » dans Réglages pour voir celui-ci.` : j.titre, [
+  menu(fond ? 'Fond du jeu' : 'Image du jeu', fond ? `${j.titre}. Ton fond d'écran, dans Réglages, ne change pas.` : j.titre, [
     ['Choisir une image sur le PC', () => poser('fichier'), 'JPG, PNG, WebP, GIF ou BMP'],
     ['Utiliser une capture', async () => { const l = await borne.captures(); if (!l.length) return message('Captures', 'Aucune capture pour le moment.'); const url = await choisirDans('Captures', l); if (url) poser(url); }],
     ...((fond ? j.fondChoisi : j.choisie) ? [["Remettre l'image d'origine", async () => { await poser('origine'); chercherJaquettes(); }]] : []),

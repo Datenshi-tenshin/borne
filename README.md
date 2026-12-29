@@ -23,7 +23,7 @@ Dans `Documents\Borne`, en fichiers texte modifiables :
 Images des jeux : PS3 et 3DS lues dans le jeu, puis jaquettes cherchées par titre dans la collection libretro-thumbnails (GitHub). Options d'un jeu, « Changer l'image » pour la remplacer. Une image du même nom, à côté du jeu, marche aussi.
 
 ## Fond d'écran
-Réglages, Écran et affichage, Fond d'écran : six fonds animés et leur couleur, une image, une vidéo (MP4, WebM, 500 Mo au plus) ou une capture. Chaque profil a le sien. L'animation s'arrête pendant un jeu et quand Borne n'est pas devant.
+Réglages, Écran et affichage, Fond d'écran : six fonds animés et leur couleur, une image, une vidéo (MP4, WebM, 500 Mo au plus) ou une capture. Chaque profil a le sien. Il s'affiche partout sauf sur un jeu, qui montre toujours son propre fond. L'animation s'arrête pendant un jeu et quand Borne n'est pas devant.
 
 ## Manette
 A valider, B retour, X favori, Y rechercher, Menu options, LB/RB changer d'onglet.

@@ -238,3 +238,4 @@ body[data-vue=accueil]:not(.fond-perso) #decor::after{background:linear-gradient
 #logo img{width:min(26vh,240px);animation:logo-vient .6s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes logo-part{to{opacity:0;visibility:hidden}}
 @keyframes logo-vient{from{opacity:0;transform:scale(.8)}}
+body[data-vue=biblio]:not(.fond-perso) #decor::after{background:hsl(var(--t) 38% 8%/.72)}
