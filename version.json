@@ -1,9 +1,11 @@
 {
- "version": "0.18.8",
- "sha256": "ff2389d72d552de64620baa2c1d0ad9adc6931c3624482763710fea1f5f91136",
+ "version": "0.19.0",
+ "sha256": "30bf59dde68e1250b8be3974b0deb3f301c9ad572325fc77cc421bab195b9579",
  "electron": "45.8.2",
  "notes": [
-  "Un jeu rangé dans un dossier quitte l'accueil",
-  "Un dossier s'ouvre dans une fenêtre avec ses jeux, comme sur PS5"
+  "Nouvelle interface, inspirée de la PS5 : boutons, fenêtres et dossiers",
+  "Volume avec une jauge",
+  "Réglages regroupés, commandes directement sur la ligne",
+  "Une page pour chaque profil et un nouvel écran Qui joue ?"
  ]
 }
