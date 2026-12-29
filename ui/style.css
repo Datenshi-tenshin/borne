@@ -59,7 +59,7 @@ footer b{display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;pad
 #filtres button:focus{background:var(--accent);color:#10141f;box-shadow:inset 0 0 0 3px hsl(var(--t) calc(80%*var(--s)) 58%)}
 .tete{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:4px var(--g)}
 .tete h1{margin:0;font-size:clamp(26px,4vh,44px);line-height:1.1}
-.defile{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:8px var(--g) 30px;scroll-padding:40px}
+.defile{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding:18px var(--g) 30px;scroll-padding:40px}
 .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(104px,16vh,190px),1fr));gap:clamp(14px,2.2vh,26px)}
 .jeu{display:grid;gap:8px;align-content:start}
 .jeu .art{aspect-ratio:1;border-radius:14%;overflow:hidden;background:var(--carte)}
@@ -134,7 +134,7 @@ img.entiere{object-fit:contain!important;background:#05070c}
 .pause>:not(.fige){position:relative}
 .titre{padding:0 var(--g)}.titre h1{margin:0;font-size:clamp(28px,5vh,54px);line-height:1.05}.titre p{margin:6px 0 0;color:var(--doux)}
 .cartes{display:flex;gap:clamp(10px,1.2vw,20px);overflow-x:auto;scrollbar-width:none;padding:clamp(14px,2.6vh,28px) var(--g);scroll-padding:0 var(--g)}
-.carte{flex:none;position:relative;width:clamp(170px,30vh,330px);height:clamp(190px,34vh,370px);border-radius:26px;overflow:hidden;background:linear-gradient(160deg,hsl(var(--t) calc(24%*var(--s)) 27%),hsl(var(--t) calc(26%*var(--s)) 12%));display:flex;flex-direction:column;transition:transform .15s}
+.carte{flex:none;position:relative;isolation:isolate;width:clamp(170px,30vh,330px);height:clamp(190px,34vh,370px);border-radius:26px;overflow:hidden;background:linear-gradient(160deg,hsl(var(--t) calc(24%*var(--s)) 27%),hsl(var(--t) calc(26%*var(--s)) 12%));display:flex;flex-direction:column;transition:transform .15s}
 .carte:focus{box-shadow:0 0 0 3px #0a0d16,0 0 0 6px var(--accent),0 0 34px hsl(0 0% 100%/.22);transform:translateY(-4px)}
 .carte .art{position:absolute;inset:0}.carte .art>*{width:100%;height:100%;object-fit:cover}
 .carte .art.vignette{inset:9% 7% auto;height:50%;border-radius:8px;overflow:hidden}

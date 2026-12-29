@@ -721,8 +721,8 @@ function ouvrirDossier(id) {
   };
 }
 function remplir(id) {
-  const d = profil().dossiers.find(x => x.id === id);
-  const e = ouvrir(`<div class="panneau menu liste"><h1>${esc(d.nom)}</h1><p>Choisis les jeux à y ranger.</p>${etat.jeux.map(j => ligne('', j.titre, sys(j.systeme).nom, `<em>${d.jeux.includes(j.id) ? 'Ajouté' : ''}</em>`, `data-j="${esc(j.id)}"`)).join('')}<button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(); } });
+  const d = profil().dossiers.find(x => x.id === id), vide = !d.jeux.length;
+  const e = ouvrir(`<div class="panneau menu liste"><h1>${esc(d.nom)}</h1><p>Choisis les jeux à y ranger.</p>${etat.jeux.map(j => ligne('', j.titre, sys(j.systeme).nom, `<em>${d.jeux.includes(j.id) ? 'Ajouté' : ''}</em>`, `data-j="${esc(j.id)}"`)).join('')}<button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(); if (vide && d.jeux.length) e.retourA = 'j:' + jouables(d.jeux)[0]?.id; } });
   e.addEventListener('click', ev => {
     if (ev.target.closest('[data-fini]')) return fermer();
     const b = ev.target.closest('[data-j]'); if (!b) return;
