@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { valides } = require('../ui/reglagesjeu');
 const { racinePcsx2 } = require('./profils');
+const ppsspp = require('./ppsspp');
 
 const lire = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
@@ -80,6 +81,7 @@ function noter(f, v, sortie) {
   if (Object.keys(cles).length) fs.writeFileSync(path.join(sortie, MEMO), JSON.stringify({ f, cles }));
 }
 function rendre(sortie) {
+  ppsspp.rendre(sortie);
   const memo = path.join(sortie, MEMO), brut = lire(memo);
   if (brut === null) return;
   try {
@@ -120,6 +122,7 @@ function appliquer(moteur, jeu, reglages, sortie, documents) {
   rendre(sortie);
   const r = valides(moteur.id, reglages), vide = !Object.keys(r).length;
   if (moteur.id === 'azahar') { n3ds(moteur.exe, jeu.idTitre, r, sortie); return []; }
+  if (moteur.id === 'ppsspp') { ppsspp.appliquer(moteur.exe, jeu.id, r, sortie, documents); return []; }
   if (moteur.id === 'pcsx2') return ps2(moteur.exe, jeu, r, sortie, documents);
   return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie) : [];
 }

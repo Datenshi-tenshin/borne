@@ -41,14 +41,19 @@ Sans jeu lancé par Borne, le bouton PS affiche le menu par-dessus n'importe que
 Vibrations : Réglages, Manette. Coupe celles de RPCS3 et de RetroArch au prochain lancement du jeu.
 Luminosité : Réglages, Manette. Fonctionne avec la DualShock 4 (USB et Bluetooth) et la DualSense en USB. Dans les jeux PS3, le réglage passe par le profil « Borne » de RPCS3.
 
+Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et Xbox sans fil). En Bluetooth, elle s'affiche quand la manette l'envoie. Réglages, Manette, « Tester la manette » : boutons, sticks et dérive au repos.
+
+## Émulateurs à jour
+Une fois par jour, Borne regarde sur GitHub si PPSSPP, PCSX2, RPCS3, Azahar ou Vita3K a une nouvelle version, et le dit dans Réglages, Émulateurs. Elle n'installe rien. Ceux qui publient plusieurs fois par jour ne sont signalés qu'après un vrai retard.
+
 ## Profils
 Chaque profil a ses favoris, dossiers, temps de jeu, réglages, fond d'écran, captures, connexions du navigateur, sauvegardes et trophées.
 Le premier profil est le principal : il garde les sauvegardes d'origine des émulateurs et ne peut pas être supprimé. Les autres commencent à zéro.
-Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, Azahar, Vita3K, Eden et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
+Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, PPSSPP, Azahar, Vita3K, Eden et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.
 
 ## Sauvegardes et image par jeu
-Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, 3DS, Switch, PS Vita et RetroArch.
-Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, Azahar et RetroArch, propres au profil.
+Options d'un jeu, Sauvegardes : une copie est faite après chaque partie qui a changé quelque chose (10 par jeu et par profil), avec retour en arrière. PS3, PS2, PSP, 3DS, Switch, PS Vita et RetroArch.
+Options d'un jeu, Réglages d'image : résolution, format et fluidité pour RPCS3, PCSX2, PPSSPP, Azahar et RetroArch, propres au profil.
 Fonds des jeux : image du jeu PS3, sinon illustration Steam, écran-titre ou jaquette de libretro-thumbnails. « Changer le fond » dans les options du jeu.
 Switch : Eden, avec les clés et le firmware de sa propre console. Pas de réglages d'image par jeu pour Eden.
 PS Vita : Vita3K, avec le logiciel système de la console. Un jeu s'installe dans Vita3K (un .pkg demande la licence de ta propre console), puis il apparaît dans Borne.
@@ -56,7 +61,7 @@ Réglages, Démarrage et arrêt : ouvrir Borne avec Windows.
 
 ## Mise en veille
 Bouton PS, Fermer le jeu, « Mettre en veille » : l'émulateur garde la partie telle quelle, puis « Reprendre » sur l'accueil la rouvre au même endroit. Une partie en veille par jeu et par profil, dans `Documents\Borne\Sauvegardes\reprises`.
-Fonctionne avec PCSX2, RPCS3 et Azahar. Impossible avec Eden, pas encore prévu pour les autres. Sur PS3, réponds d'abord aux questions affichées par la console (Oui ou Non) : elles disparaissent à la reprise et le jeu peut rester bloqué. Elle ne remplace pas les sauvegardes du jeu : après une mise à jour de l'émulateur, elle peut devenir illisible (« Démarrer normalement » dans les options du jeu).
+Fonctionne avec PCSX2, RPCS3, PPSSPP et Azahar. Impossible avec Eden, pas encore prévu pour les autres. Sur PS3, réponds d'abord aux questions affichées par la console (Oui ou Non) : elles disparaissent à la reprise et le jeu peut rester bloqué. Elle ne remplace pas les sauvegardes du jeu : après une mise à jour de l'émulateur, elle peut devenir illisible (« Démarrer normalement » dans les options du jeu).
 
 ## Ajouter une console
 `src/systemes.json` décrit les consoles, `src/applications.json` les émulateurs et leur commande de lancement.

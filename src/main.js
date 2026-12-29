@@ -18,6 +18,7 @@ const C = require('./copies');
 const maj = require('./maj');
 const R = require('./reprise');
 const vita = require('./vita');
+const versions = require('./versions');
 
 // Sans cela, Windows met Borne en veille derrière un jeu en plein écran et le bouton PS n'arrive plus.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
@@ -473,7 +474,7 @@ async function veille() {
     reprendre();
     await attendre(500);
     enfant.veille = true;
-    const demande = s.moteur === 'pcsx2' ? F.demanderFermeture(enfant.pid) : await F.touches(enfant.pid, s.moteur === 'rpcs3' ? [0x11, 0x53] : [0x11, 0x10, 0x78]);
+    const demande = s.moteur === 'pcsx2' ? F.demanderFermeture(enfant.pid) : await F.touches(enfant.pid, { rpcs3: [0x11, 0x53], azahar: [0x11, 0x10, 0x78], ppsspp: [0x71] }[s.moteur]);
     for (let i = 0, avant = null; demande && i < 80 && enCours === enfant; i++) {
       await attendre(250);
       if (s.moteur === 'pcsx2') continue; // il se ferme de lui-même
@@ -533,6 +534,11 @@ function poignees() {
   sur('arreter', arreter);
   sur('veille', veille);
   sur('reprises', () => reprises.liste(profil.id));
+  sur('versions', async () => {
+    const l = systemes.flatMap(s => (s.pret?.type === 'app' && versions.SOURCES[s.pret.id] ? [s.pret] : []));
+    return versions.verifier(Object.fromEntries(await Promise.all(l.map(async m => [m.id, versions.dansJournal(m.id, m.exe) || await F.version(m.exe)]))), CACHE, net.fetch);
+  });
+  sur('batterieXbox', () => F.batterieXbox());
   sur('pause', pause);
   sur('reprendre', reprendre);
   sur('chercherJaquettes', chercherJaquettes);

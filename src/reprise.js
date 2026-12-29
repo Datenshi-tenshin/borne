@@ -5,10 +5,12 @@ const crypto = require('node:crypto');
 const { dossiers } = require('./profils');
 
 // Fichier d'état que chaque émulateur écrit, et rang de son dossier dans profils.dossiers().
+// « cote » : fichiers de la personne à mettre de côté pendant la mise en veille, car l'émulateur écrirait dessus.
 const MOTEURS = {
   pcsx2: { motif: /\.resume\.p2s$/i, rang: 1 },
   rpcs3: { motif: /\.SAVESTAT(\.zst|\.gz)?$/i, rang: 0 },
-  azahar: { motif: /\.00\.cst$/i, rang: 0 },
+  azahar: { motif: /\.00\.cst$/i, rang: 0, cote: /\.00\.cst$/i },
+  ppsspp: { motif: /(?<!undo)\.ppst$/i, rang: 1, cote: /\.(ppst|jpg)$/i },
 };
 const COTE = '.borne-avant';
 const existe = f => fs.existsSync(f);
@@ -44,7 +46,7 @@ function creer(base, documents) {
     return Object.fromEntries(l.map(n => lire(path.join(base, profil, n))).filter(Boolean).map(i => [i.jeu, { date: i.date, moteur: i.moteur }]));
   }
 
-  // Emplacement 0 d'Azahar : celui de la personne est mis de côté, puis remis à sa place.
+  // Emplacements d'Azahar et de PPSSPP : ceux de la personne sont mis de côté, puis remis à leur place.
   function rendreCote(dossier) {
     for (const f of fichiers(dossier).filter(f => f.endsWith(COTE))) {
       const vrai = f.slice(0, -COTE.length);
@@ -52,17 +54,18 @@ function creer(base, documents) {
       fs.renameSync(f, vrai);
     }
   }
-  const mettreCote = dossier => { for (const f of fichiers(dossier).filter(f => MOTEURS.azahar.motif.test(f))) fs.renameSync(f, f + COTE); };
+  const mettreCote = (dossier, cote) => { for (const f of fichiers(dossier).filter(f => cote.test(f))) fs.renameSync(f, f + COTE); };
 
   // Avant le lancement, une fois les sauvegardes du profil en place. Rend le suivi de la partie, ou null si l'émulateur ne sait pas faire.
   function preparer(moteur, exe, jeu, profil, args, normal) {
     const m = MOTEURS[moteur];
     if (!m || !profil) return null;
     const dossier = dossiers(moteur, exe, documents)[m.rang];
-    if (moteur === 'azahar') rendreCote(dossier);
+    if (m.cote) rendreCote(dossier);
     const r = normal ? null : trouver(profil, jeu, moteur), s = { moteur, dossier, jeu, profil, reprise: !!r, chargee: moteur !== 'azahar' };
     if (r && moteur === 'pcsx2') args.splice(args.indexOf('--'), 0, '-statefile', r.etat);
     if (r && moteur === 'rpcs3') args.splice(args.lastIndexOf(jeu), 1, '--savestate', r.etat);
+    if (r && moteur === 'ppsspp') args.splice(args.lastIndexOf(jeu), 0, `--state=${r.etat}`);
     if (r && moteur === 'azahar') {
       fs.mkdirSync(dossier, { recursive: true });
       s.pose = path.join(dossier, r.fichier);
@@ -81,14 +84,17 @@ function creer(base, documents) {
   }
   // Juste avant de demander l'état à l'émulateur.
   function demander(s) {
-    if (s.moteur === 'azahar') { retirer(s); mettreCote(s.dossier); }
+    const { cote } = MOTEURS[s.moteur];
+    if (cote) { retirer(s); mettreCote(s.dossier, cote); }
     s.avant = new Map(fichiers(s.dossier).map(f => [f, trace(f)]));
   }
   const nouveau = s => fichiers(s.dossier).filter(f => MOTEURS[s.moteur].motif.test(f) && s.avant.get(f) !== trace(f) && fs.statSync(f).size)
     .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || null;
   function annuler(s) {
-    if (s.moteur !== 'azahar') return;
-    for (const f of fichiers(s.dossier)) if (MOTEURS.azahar.motif.test(f) && existe(f + COTE)) fs.rmSync(f);
+    const { cote } = MOTEURS[s.moteur];
+    if (!cote) return;
+    // Ce que l'émulateur a écrit depuis la demande n'est pas à la personne.
+    for (const f of fichiers(s.dossier)) if (cote.test(f) && !s.avant.has(f)) fs.rmSync(f);
     rendreCote(s.dossier);
   }
 
@@ -107,7 +113,7 @@ function creer(base, documents) {
       fs.renameSync(neuf, d);
       garde = true;
     } else if (!veille && !plantage && secondes >= 60 && (!s.reprise || s.chargee)) oublier(s.profil, s.jeu);
-    if (s.moteur === 'azahar') rendreCote(s.dossier);
+    if (veille) annuler(s); else if (MOTEURS[s.moteur].cote) rendreCote(s.dossier);
     return garde;
   }
   return { preparer, retirer, demander, nouveau, annuler, finir, liste, trouver, oublier };

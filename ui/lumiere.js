@@ -41,7 +41,24 @@ const Lumiere = (() => {
     }
     return null;
   }
+  // Charge lue dans un message de la manette (sans son numéro), ou null. En Bluetooth, le message court n'en dit rien.
+  function batterie(d, id, o) {
+    if (d.vendorId !== 0x054c) return null;
+    const pas = n => Math.min(100, n * 10 + 5);
+    if (DS4.includes(d.productId)) {
+      const b = id === 0x11 && o.length > 31 ? o[31] : id === 0x01 && o.length > 40 ? o[29] : null;
+      if (b === null) return null;
+      const n = b & 15, cable = !!(b & 16);
+      return { niveau: cable ? (n < 10 ? pas(n) : 100) : n < 10 ? pas(n) : 100, charge: cable && n < 11 };
+    }
+    if (DUALSENSE.includes(d.productId)) {
+      const b = id === 0x31 && o.length > 53 ? o[53] : id === 0x01 && o.length > 60 ? o[52] : null;
+      if (b === null || b >> 4 > 2) return null;
+      return { niveau: b >> 4 === 2 ? 100 : pas(b & 15), charge: b >> 4 === 1 };
+    }
+    return null;
+  }
   const estDualSense = d => d.vendorId === 0x054c && DUALSENSE.includes(d.productId);
-  return { couleur, rapport, estDualSense };
+  return { couleur, rapport, batterie, estDualSense };
 })();
 if (typeof module !== 'undefined') module.exports = Lumiere;

@@ -102,4 +102,20 @@ async function touches(pid, codes) {
   return false;
 }
 
-module.exports = { demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };
+// Niveau de la première manette Xbox sans fil, de 0 (vide) à 3 (pleine), ou null.
+let batterie = null;
+function batterieXbox() {
+  if (!w) return null;
+  try {
+    batterie ??= require(require.resolve('koffi', { paths: [global.borneBase || __dirname] })).load('xinput1_4.dll').func('uint32 __stdcall XInputGetBatteryInformation(uint32 joueur, uint8 type, void *infos)');
+    for (let i = 0; i < 4; i++) { const b = Buffer.alloc(2); if (batterie(i, 0, b) === 0 && [2, 3].includes(b[0])) return b[1]; }
+  } catch { /* absent de ce Windows */ }
+  return null;
+}
+// Version inscrite dans un programme, lue par Windows.
+const version = exe => new Promise(ok => {
+  if (!w) return ok(process.env.BORNE_VERSIONS ? JSON.parse(process.env.BORNE_VERSIONS)[require('node:path').basename(exe)] : null);
+  require('node:child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '$v=(Get-Item -LiteralPath $env:BORNE_EXE).VersionInfo; $v.ProductVersion; $v.FileVersion'], { env: { ...process.env, BORNE_EXE: exe }, windowsHide: true, timeout: 15000 }, (e, s) => ok(e ? null : s.trim().split(/\r?\n/).find(l => /\d+\.\d+/.test(l)) || null));
+});
+
+module.exports = { batterieXbox, version, demanderFermeture, titre, touches, volume, geler, degeler, premierPlan, fenetreDevant, ramenerJeu, fenetreDe };

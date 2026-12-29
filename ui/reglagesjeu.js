@@ -16,6 +16,10 @@ const ReglagesJeu = (() => {
       resolution: ['Résolution', [x(1, '3DS'), x(2), x(3), x(4), x(6), x(8)]],
       fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
     },
+    ppsspp: {
+      resolution: ['Résolution', [x(1, 'PSP'), x(2), x(3), x(4), x(6), x(8)]],
+      fluidite: ["Synchronisation avec l'écran", [['True', 'Activée, image plus stable'], ['False', 'Désactivée, réponse plus rapide']]],
+    },
     retroarch: {
       format: ["Format d'image", [['0', '4:3'], ['1', '16:9']]],
       fluidite: ["Synchronisation avec l'écran", [['true', 'Activée, image plus stable'], ['false', 'Désactivée, réponse plus rapide']]],
