@@ -1,6 +1,6 @@
 {
   "name": "borne",
-  "version": "0.18.7",
+  "version": "0.18.8",
   "description": "Interface de console pour émulateurs",
   "main": "src/depart.js",
   "scripts": {

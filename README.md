@@ -56,6 +56,8 @@ Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et X
 Une fois par jour, Borne regarde sur GitHub si PPSSPP, PCSX2, RPCS3, Azahar ou Vita3K a une nouvelle version, et le dit dans Réglages, Émulateurs. Elle n'installe rien. Ceux qui publient plusieurs fois par jour ne sont signalés qu'après un vrai retard.
 
 ## Profils
+Un jeu rangé dans un dossier quitte l'accueil : le dossier s'y ouvre dans une fenêtre. La bibliothèque montre toujours tous les jeux.
+
 Chaque profil a ses favoris, dossiers, temps de jeu, réglages, fond d'écran, captures, connexions du navigateur, sauvegardes et trophées.
 Le premier profil est le principal : il garde les sauvegardes d'origine des émulateurs et ne peut pas être supprimé. Les autres commencent à zéro.
 Sauvegardes séparées pour RPCS3 (un utilisateur PS3 par profil), PCSX2, PPSSPP, Azahar, Vita3K, Eden et RetroArch. Avec les autres émulateurs, elles restent communes. Un émulateur ouvert sans passer par Borne montre celles du profil principal.

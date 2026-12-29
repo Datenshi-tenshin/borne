@@ -119,7 +119,7 @@ const GLYPHES = { xbox: ['A', 'B', 'X', 'Y', '≡', 'LB RB'], sony: ['✕', '○
 function aide() {
   document.body.classList.toggle('manette', !!manette);
   const g = GLYPHES[manette || 'clavier'];
-  const t = pile.length ? [[0, 'Valider'], [1, 'Retour']]
+  const t = pile.length ? [[0, 'Valider'], [1, 'Retour'], ...(pile.at(-1).options.dossier ? [[2, 'Favori'], [4, 'Options']] : [])]
     : ecran === 'web' ? (manette ? [[0, 'Cliquer'], [1, 'Page précédente'], [3, 'Écrire'], [2, 'Adresse'], [4, 'Quitter le navigateur']] : [])
       : ecran === 'reglages' ? [[0, 'Valider'], [1, 'Retour']] : [[0, 'Choisir'], [2, 'Favori'], [3, 'Rechercher'], [4, 'Options'], [5, 'Onglets']];
   $('#aide').innerHTML = t.map(([i, n]) => `<span><b>${g[i]}</b>${n}</span>`).join('') + (ecran === 'web' && !manette ? '<span><b>F10</b>Quitter le navigateur</span>' : '') + (borne.demo && !pile.length ? '<span>Aperçu : jeux fictifs</span>' : '');
@@ -144,6 +144,7 @@ function dessiner(garder) {
   entete();
   ({ accueil, biblio, web, reglages })[ecran]();
   aide();
+  pile.at(-1)?.redessiner?.();
   if (pile.length) return;
   const cible = cle && [...vue.querySelectorAll('[data-cle]')].find(e => e.dataset.cle === cle);
   (cible || vue.querySelector('[data-depart]') || vue.querySelector('button,input') || $('#onglets button')).focus();
@@ -152,11 +153,14 @@ function dessiner(garder) {
 function vide(titre, texte) {
   return `<div class="vide"><h1>${titre}</h1><p>${texte}</p><div class="boutons"><button class="btn fort" data-a="ajouter" data-depart>Ajouter des jeux</button><button class="btn" data-a="ouvrirJeux">Ouvrir le dossier des jeux</button></div></div>`;
 }
+// Un jeu rangé dans un dossier ne se voit plus que dans ce dossier, et dans la bibliothèque.
+const dossierDe = id => profil()?.dossiers.find(d => d.jeux.includes(id));
 function accueil() {
   const p = profil(), joues = p?.joues || {};
-  const recents = [...etat.jeux].sort((a, b) => (joues[b.id]?.dernier || 0) - (joues[a.id]?.dernier || 0)).slice(0, 10);
-  if (!recents.length) { decor(null); vue.innerHTML = vide('Ajoute ton premier jeu', 'Choisis tes ISO là où elles sont déjà : rien n\'est copié ni déplacé. Borne trouve ensuite le bon émulateur pour chaque console.'); return; }
-  if (!choisi || !(jeu(choisi) || choisi.startsWith('d:') && p?.dossiers.some(d => 'd:' + d.id === choisi) || ['web', 'biblio', 'nouveau'].includes(choisi)) || (jeu(choisi) && !recents.some(j => j.id === choisi))) choisi = recents[0].id;
+  const recents = etat.jeux.filter(j => !dossierDe(j.id)).sort((a, b) => (joues[b.id]?.dernier || 0) - (joues[a.id]?.dernier || 0)).slice(0, 10);
+  if (!etat.jeux.length) { decor(null); vue.innerHTML = vide('Ajoute ton premier jeu', 'Choisis tes ISO là où elles sont déjà : rien n\'est copié ni déplacé. Borne trouve ensuite le bon émulateur pour chaque console.'); return; }
+  if (dossierDe(choisi)) choisi = 'd:' + dossierDe(choisi).id;
+  if (!recents.some(j => j.id === choisi) && !p?.dossiers.some(d => 'd:' + d.id === choisi) && !['web', 'biblio', 'nouveau'].includes(choisi)) choisi = recents[0]?.id || 'd:' + p.dossiers[0].id;
   const t = (cle, cls, html, nom) => `<button class="tuile ${cls} ${choisi === cle ? 'choisie' : ''}" data-tuile="${esc(cle)}" data-cle="t:${esc(cle)}" aria-label="${esc(nom)}" ${choisi === cle ? 'data-depart' : ''}>${html}</button>`;
   vue.innerHTML = `<div id="rangee">${t('web', 'icone', ICONES.web, 'Navigateur')}${recents.map(j => t(j.id, '', art(j), j.titre)).join('')}${(p?.dossiers || []).map(d => t('d:' + d.id, '', mosaique(d), 'Dossier ' + d.nom)).join('')}${t('nouveau', 'icone', ICONES.plus, 'Nouveau dossier')}${t('biblio', 'icone', ICONES.biblio, 'Bibliothèque')}</div><section id="fiche"></section>`;
   fiche();
@@ -300,7 +304,7 @@ function fermer(force) {
   const e = pile.at(-1);
   if (!e || (e.options.bloque && !force)) return;
   pile.pop(); sortir(e); e.options.fin?.(); aide();
-  if (pile.length) (pile.at(-1).contains(e.appelant) ? e.appelant : pile.at(-1).querySelector('button,input'))?.focus();
+  if (pile.length) (pile.at(-1).contains(e.appelant) ? e.appelant : [...pile.at(-1).querySelectorAll('[data-cle]')].find(x => x.dataset.cle === e.retourA) || pile.at(-1).querySelector('button,input'))?.focus();
   else if (ecran === 'web') { curseur.hidden = !manette; page?.focus(); }
   else ([...vue.querySelectorAll('[data-cle]')].find(x => x.dataset.cle === e.retourA) || vue.querySelector('[data-depart]') || vue.querySelector('button'))?.focus();
 }
@@ -645,7 +649,23 @@ async function nouveauDossier(avec) {
   if (!nom) return;
   const d = { id: nouvelId(), nom: nom.slice(0, 32), jeux: avec ? [avec] : [] };
   profil().dossiers.push(d); sauver();
-  if (avec) { avis(`Ajouté à ${d.nom}`, jeu(avec)?.titre, jeu(avec) || ICONES.dossier); dessiner(true); } else { aller('biblio', 'd:' + d.id); remplir(d.id); }
+  if (avec) { avis(`Ajouté à ${d.nom}`, jeu(avec)?.titre, jeu(avec) || ICONES.dossier); dessiner(true); } else { choisi = 'd:' + d.id; aller('accueil'); ouvrirDossier(d.id); remplir(d.id); }
+}
+// Un dossier s'ouvre dans une fenêtre, par-dessus l'accueil.
+function ouvrirDossier(id) {
+  const contenu = d => {
+    const l = jouables(d.jeux), n = l.length;
+    return `<h1>${esc(d.nom)}</h1><p>${n ? `${n} jeu${n > 1 ? 'x' : ''}` : 'Ce dossier est vide.'}</p><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}${reprisePrete(j) ? '<small>En veille</small>' : ''}</span></button>`).join('')}</div><div class="boutons"><button class="btn ${n ? '' : 'fort'}" data-a="remplir" data-id="${esc(id)}" data-cle="remplir">Choisir les jeux</button><button class="btn" data-a="optionsDossier" data-id="${esc(id)}" data-cle="modifier">Modifier le dossier</button></div>`;
+  };
+  const trouver = () => profil()?.dossiers.find(d => d.id === id), d = trouver();
+  if (!d) return;
+  const e = ouvrir(`<div class="panneau galerie dossier">${contenu(d)}</div>`, { dossier: id });
+  e.redessiner = () => {
+    const d = trouver(), cle = document.activeElement?.dataset?.cle;
+    if (!d) return fermer();
+    e.firstElementChild.innerHTML = contenu(d);
+    ([...e.querySelectorAll('[data-cle]')].find(x => x.dataset.cle === cle) || e.querySelector('[data-depart]') || e.querySelector('button')).focus();
+  };
 }
 function remplir(id) {
   const d = profil().dossiers.find(x => x.id === id);
@@ -663,7 +683,7 @@ function optionsDossier(id) {
   menu(d.nom, '', [
     ['Choisir les jeux', () => remplir(id)],
     ['Renommer', async () => { const n = await saisir('Nom du dossier', d.nom); if (n) { d.nom = n.slice(0, 32); sauver(); dessiner(true); } }],
-    ['Supprimer le dossier', () => message(`Supprimer ${d.nom} ?`, 'Les jeux restent dans la bibliothèque.', [['Annuler', () => {}], ['Supprimer', () => { p.dossiers = p.dossiers.filter(x => x !== d); sauver(); dessiner(); }]])],
+    ['Supprimer le dossier', () => message(`Supprimer ${d.nom} ?`, "Ses jeux reviennent sur l'accueil.", [['Annuler', () => {}], ['Supprimer', () => { p.dossiers = p.dossiers.filter(x => x !== d); sauver(); dessiner(); }]])],
   ]);
 }
 
@@ -695,12 +715,14 @@ function options(id) {
   ]);
 }
 async function lancer(id, normal = false) {
-  if (enJeu === id) return reprendre();
+  const sortirDuDossier = () => { while (pile.at(-1)?.options.dossier) fermer(); };
+  if (enJeu === id) { sortirDuDossier(); return reprendre(); }
   if (enJeu) {
     if (!enPause) return;
     if (veillable(jeu(enJeu))) return message(`Fermer ${jeu(enJeu).titre} ?`, `Un seul jeu peut tourner à la fois. En veille, tu le reprendras exactement ici après ${jeu(id).titre}.`, [['Annuler', () => {}], ['Mettre en veille et lancer', () => mettreEnVeille(id)], ['Fermer et lancer', () => { suivant = id; borne.arreter(); }]]);
     return message(`Fermer ${jeu(enJeu).titre} ?`, `Un seul jeu peut tourner à la fois. Ce qui n'est pas sauvegardé sera perdu avant de lancer ${jeu(id).titre}.`, [['Annuler', () => {}], ['Fermer et lancer', () => { suivant = id; borne.arreter(); }]]);
   }
+  sortirDuDossier();
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
   bruit('lance'); rythme();
@@ -1094,7 +1116,8 @@ function ouvrirTuile() {
   if (jeu(choisi)) lancer(choisi);
   else if (choisi === 'nouveau') nouveauDossier();
   else if (choisi === 'web') aller('web');
-  else aller('biblio', choisi === 'biblio' ? 'tous' : choisi);
+  else if (choisi === 'biblio') aller('biblio', 'tous');
+  else ouvrirDossier(choisi.slice(2));
 }
 document.addEventListener('click', e => { if (e.target.closest('button')) bruit('valide'); }, true);
 document.addEventListener('click', e => {
@@ -1170,8 +1193,9 @@ addEventListener('keydown', e => {
   const f = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
   if (f && !(champ && f[0])) { e.preventDefault(); return deplacer(...f); }
   if (k === 'Escape') { e.preventDefault(); return retour(); }
-  if (champ || e.ctrlKey || e.metaKey || e.altKey || pile.length) return;
   const l = k.toLowerCase();
+  if (champ || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (pile.length) { if (pile.at(-1).options.dossier) { if (l === 'm') menuJeu(); else if (l === 'f' && idActif()) favori(idActif()); } return; }
   if (l === 'q' || k === 'PageUp') onglet(-1); else if (l === 'e' || k === 'PageDown') onglet(1);
   else if (l === 'f') { const id = idActif(); if (id) favori(id); } else if (l === 'm') menuJeu(); else if (l === 'y' || k === '/') { e.preventDefault(); chercher(); }
 });
@@ -1188,6 +1212,7 @@ function bouton(i) {
   if (ecran === 'web' && !h && !borne.demo) return ({ 0: cliquer, 1: () => page.canGoBack() ? page.goBack() : aller('accueil'), 2: saisirAdresse, 3: ecrirePage, 9: () => aller('accueil') })[i]?.();
   if (i === 0) document.activeElement?.click();
   else if (i === 1) retour();
+  else if (h?.options.dossier) { if (i === 9) menuJeu(); else if (i === 2 && idActif()) favori(idActif()); }
   else if (h) { if (i === 2) h.effacer?.(); if (i === 9) h.valider?.(); }
   else if (i === 2) { const id = idActif(); if (id) favori(id); } else if (i === 3) chercher(); else if (i === 9) menuJeu();
   else if (i === 4) onglet(-1); else if (i === 5) onglet(1);
