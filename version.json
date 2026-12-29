@@ -1,9 +1,9 @@
 {
- "version": "0.18.4",
- "sha256": "d7793621c8530443b3835b605432a493d163825e4ac76c5889d091c99e381726",
+ "version": "0.18.5",
+ "sha256": "dead4346cdcd94b7d455712c60fa7fb5bf3b68890d6e0c7e9de189274266d075",
  "electron": "45.8.2",
  "notes": [
-  "Mac : le jeu s'affiche toujours au lancement",
+  "Mac : le jeu s'affiche dès le premier lancement",
   "Émulateur au choix pour chaque jeu",
   "DS : chaque jeu s'ouvre là où se trouve ta partie"
  ]
