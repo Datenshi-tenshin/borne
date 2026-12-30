@@ -1,8 +1,9 @@
 {
- "version": "0.19.1",
- "sha256": "fea31f9a3673c88e8385dd6d11d71db70ed377335638e35a67d8f1c7818c44c7",
+ "version": "0.20.0",
+ "sha256": "753be49e62bb1dafc65e6c91f1253143ca98bece130e3ed94eb8b8c8501c39a0",
  "electron": "45.8.2",
  "notes": [
-  "Bibliothèque : les dossiers n'apparaissent plus parmi les catégories"
+  "Dossiers : nom, couverture, couleur, ordre des jeux et place sur l'accueil",
+  "Un jeu ne se range que dans un seul dossier"
  ]
 }
