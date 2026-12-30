@@ -252,7 +252,7 @@ const RUBRIQUES = {
     + groupe('Fenêtre', interrupteur('pleinEcran', 'Plein écran', 'Touche F11 au clavier', etat.pleinEcran))],
   son: ['Son', ICONES.son, () => groupe(`Volume du ${PC}`, rang('Volume général', 'Jeux, menus et autres programmes', reglette('volume', ICONES.son, 'Volume')))
     + groupe('Borne', interrupteur('sons', 'Sons des menus', 'Déplacements, validation et notifications', profil()?.sons !== false) + segments('musique', "Musique d'accueil", "S'arrête en jeu et sur le web", MUSIQUES.map(([v, n]) => [String(v), n]), String(niveauMusique())))],
-  manette: ['Manette', ICONES.manette, () => groupe('Connexion', option('bluetooth', 'Connecter une manette en Bluetooth', `Ouvre les réglages Bluetooth de ${SYSTEME}`)) + groupe('Lumière et vibrations', rang('Luminosité', 'Barre lumineuse des manettes PlayStation', reglette('luminosite', ICONES.lumiere, 'Luminosité')) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)) + '<p id="l-note"></p>'
+  manette: ['Manette', ICONES.manette, () => groupe('Connexion', option('bluetooth', 'Connecter une manette en Bluetooth', `Ouvre les réglages Bluetooth de ${SYSTEME}`) + option('manettes', 'Configurer les manettes des émulateurs', 'Vérifier et régler chaque émulateur installé')) + groupe('Lumière et vibrations', rang('Luminosité', 'Barre lumineuse des manettes PlayStation', reglette('luminosite', ICONES.lumiere, 'Luminosité')) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)) + '<p id="l-note"></p>'
     + groupe('Vérification', option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : ''))],
   captures: ['Captures et navigateur', ICONES.photo, () => groupe('Captures', option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + (etat.capturesPermises === false ? option('permission', 'Autoriser les captures', "macOS demande ton accord pour photographier l'écran") : ''))
     + groupe('Navigateur', option('effacer', 'Effacer les données', 'Cookies, connexions et cache'))],
@@ -839,7 +839,7 @@ async function lancer(id, normal = false) {
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
   bruit('lance'); rythme();
-  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, image: ReglagesJeu.pour(moteurDe(jeu(id)), profil().image?.[id], profil().conseils) }).catch(e => ({ erreur: e.message }));
+  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, type: typeManette(), image: ReglagesJeu.pour(moteurDe(jeu(id)), profil().image?.[id], profil().conseils) }).catch(e => ({ erreur: e.message }));
   if (!r.ok) {
     enJeu = null; rythme();
     if (r.moteurManquant) return moteur(r.moteurManquant);
@@ -1061,6 +1061,63 @@ const manettePrincipale = () => { const l = [...(navigator.getGamepads?.() || []
 
 /* ---------- Versions des émulateurs ---------- */
 let versionsMoteurs = {};
+// Modèle de la manette tenue, pour RPCS3 qui les distingue.
+function typeManette(id = manettePrincipale()?.id || '') {
+  if (/dualsense|product: 0(?:ce6|df2)/i.test(id)) return 'dualsense';
+  if (/dualshock|054c.*product: 0(?:5c4|9cc|ba0)/i.test(id)) return 'dualshock4';
+  return /xinput|xbox|045e/i.test(id) ? 'xinput' : null;
+}
+const NOMS_MANETTES = { dualsense: 'manette PS5 (DualSense)', dualshock4: 'manette PS4 (DualShock 4)', xinput: 'manette Xbox' };
+const OU_REGLER = {
+  rpcs3: 'En haut de la fenêtre, clique sur « Pads ».', pcsx2: 'Menu Paramètres, puis Manettes. Le bouton « Mappage automatique » règle tout.', azahar: 'Menu Émulation, Configurer, puis Contrôles.',
+  ppsspp: 'Paramètres, Commandes, puis Réglage des touches.', vita3k: 'Menu Commandes, puis Manettes.', eden: 'Menu Émulation, Configurer, puis Commandes. Choisis ta manette comme périphérique du joueur 1.',
+  retroarch: 'Réglages, Entrées, puis Touches du port 1.', duckstation: 'Menu Réglages, puis Manettes.', dolphin: 'En haut de la fenêtre, clique sur « Manettes ».', cemu: 'Menu Options, puis Input settings.', xemu: 'Menu Settings, puis Input.',
+};
+const ETATS_MANETTES = { toutes: ['Prêt', 'Accepte les manettes PS4, PS5 et Xbox.'], regle: ['Réglé', "Une manette est réglée dans l'émulateur."], aregler: ['À régler', 'Borne peut le régler pour toi.'], main: ['À régler', "Aucune manette n'est réglée. À faire dans l'émulateur."], absent: ['Jamais ouvert', 'Ouvre-le une première fois.'] };
+async function configurerManettes() {
+  const contenu = l => {
+    const g = manettePrincipale(), nom = g && (NOMS_MANETTES[typeManette(g.id)] || 'manette'), afaire = l.filter(m => m.etat === 'aregler');
+    return `<h1>Manettes et émulateurs</h1><p>${g ? `Borne voit ta ${nom}.` : 'Aucune manette détectée. Allume-la, puis appuie sur un bouton.'}</p>
+    ${afaire.length ? `<button class="btn fort" data-tout data-cle="tout" data-depart>${ICONES.manette}Tout régler automatiquement</button>` : ''}
+    ${l.map(m => ligne('', m.nom, m.ouvert ? "Ouvert en ce moment. Ferme-le quand tu as fini." : `${m.consoles.slice(0, 3).join(', ')}${m.consoles.length > 3 ? '...' : ''}. ${ETATS_MANETTES[m.etat][1]}`, `<em class="${['toutes', 'regle'].includes(m.etat) ? 'ok' : ''}">${m.ouvert ? 'Ouvert' : ETATS_MANETTES[m.etat][0]}</em>`, `data-m="${m.id}" data-cle="m:${m.id}"`)).join('') || '<p>Aucun émulateur installé pour le moment.</p>'}
+    <button class="btn" data-non data-cle="non">Fermer</button>`;
+  };
+  let l = await borne.etatManettes().catch(() => []);
+  const e = ouvrir(`<div class="panneau menu liste">${contenu(l)}</div>`);
+  e.redessiner = async () => {
+    l = await borne.etatManettes().catch(() => l);
+    const cle = document.activeElement?.dataset?.cle, ici = e.contains(document.activeElement);
+    e.firstElementChild.innerHTML = contenu(l);
+    if (ici || pile.at(-1) === e) ([...e.querySelectorAll('[data-cle]')].find(x => x.dataset.cle === cle) || e.querySelector('[data-m]') || e.querySelector('button')).focus();
+  };
+  const regler = async (ids, action) => {
+    for (const id of ids) {
+      const r = await borne.reglerManettes(id, action).catch(x => ({ erreur: x.message })), m = l.find(x => x.id === id);
+      if (siDemo(r)) return;
+      avis(r.erreur ? `${m.nom} n'a pas été réglé` : action === 'remettre' ? `Anciens réglages remis pour ${m.nom}` : `${m.nom} est réglé`, r.erreur || (action === 'remettre' ? '' : 'Pour toutes les manettes, dès le prochain jeu.'), r.erreur ? ICONES.alerte : ICONES.manette);
+    }
+    e.redessiner();
+  };
+  e.addEventListener('click', ev => {
+    if (ev.target.closest('[data-non]')) return fermer();
+    if (ev.target.closest('[data-tout]')) return regler(l.filter(m => m.etat === 'aregler').map(m => m.id));
+    const m = l.find(x => x.id === ev.target.closest('[data-m]')?.dataset.m);
+    if (!m) return;
+    if (m.ouvert) return avis(`${m.nom} est déjà ouvert`, 'Ferme-le pour revenir ici.', ICONES.manette);
+    menu(m.nom, m.id === 'rpcs3' ? 'Borne adapte RPCS3 à la manette PS4, PS5 ou Xbox que tu tiens, à chaque lancement.' : ETATS_MANETTES[m.etat][1], [
+      ...(['pcsx2', 'azahar'].includes(m.id) && m.etat !== 'absent' ? [[m.etat === 'aregler' ? 'Régler automatiquement' : 'Refaire le réglage automatique', () => regler([m.id]), 'Touches habituelles, pour toutes les manettes']] : []),
+      ...(m.modifie ? [['Remettre mes anciens réglages', () => regler([m.id], 'remettre'), 'Ceux d\'avant Borne']] : []),
+      [`Ouvrir ${m.nom}`, () => message(`Ouvrir ${m.nom} ?`, `${OU_REGLER[m.id] || 'Cherche ses réglages de manette.'} Il faut la souris ou le clavier. Ferme ensuite ${m.nom} pour revenir dans Borne.`, [['Ouvrir', async () => {
+        const r = await borne.ouvrirEmulateur(m.id).catch(x => ({ erreur: x.message }));
+        if (siDemo(r)) return;
+        if (r.erreur) avis(`${m.nom} ne s'est pas ouvert`, r.erreur, ICONES.alerte);
+        e.redessiner();
+      }], ['Annuler', () => {}]]), 'Pour choisir toi-même chaque touche'],
+    ]);
+  });
+}
+borne.sur('emulateurFerme', () => pile.forEach(x => x.redessiner?.()));
+
 // L'association se fait dans les réglages du système ; Borne dit quels boutons tenir et ouvre la bonne page.
 function connecterManette() {
   const l = [['PS4', 'Tiens Share et PS, jusqu\'à ce que la barre clignote vite.'], ['PS5', 'Tiens Create et PS, jusqu\'à ce que la barre clignote vite.'], ['Xbox', 'Allume-la, puis tiens le petit bouton rond du dessus.'], ['Switch Pro', 'Tiens le petit bouton rond du dessus.']];
@@ -1237,7 +1294,7 @@ const ACTIONS = {
   analyser: async () => majEtat(await borne.analyser(), 'Bibliothèque à jour'),
   retirer: async b => majEtat(await borne.retirerSource(b.dataset.id), 'Emplacement retiré, les fichiers sont intacts'),
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
-  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
+  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), manettes: () => configurerManettes(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },

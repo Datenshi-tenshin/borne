@@ -7,6 +7,7 @@ const { pathToFileURL, fileURLToPath } = require('node:url');
 const B = require('./bibliotheque');
 const F = require('./fenetres');
 const { profilManette } = require('./rpcs3');
+const manettes = require('./manettes');
 const { idTrophees } = require('./ps3');
 const { trophees } = require('./trophees');
 const jaquettes = require('./jaquettes');
@@ -282,9 +283,44 @@ async function remettre(id, copie) {
     return { erreur: `La sauvegarde n'a pas pu être remise. Ferme ${moteur.nom} s'il est ouvert, puis réessaie. (${e.code || e.message})` };
   } finally { await rendreSauvegardes(); }
 }
+// Émulateurs installés, une fois chacun, avec l'état de leurs réglages de manette.
+let emulateurOuvert = null;
+const MANETTES = path.join(CACHE, 'manettes');
+const installes = () => [...new Map(systemes.flatMap(s => s.prets).filter(p => p.id).map(p => [p.id, { id: p.id, nom: B.APPS[p.id].nom, exe: p.exe }])).values()];
+function etatManettes() {
+  return installes().map(m => {
+    let etat = 'main';
+    try { etat = manettes.etat(m.id, m.exe, app.getPath('documents')); } catch { /* réglages illisibles : à voir dans l'émulateur */ }
+    return { id: m.id, nom: m.nom, etat, consoles: systemes.filter(s => s.prets.some(p => p.id === m.id)).map(s => s.nom), modifie: manettes.modifie(m.id, MANETTES), ouvert: emulateurOuvert?.id === m.id };
+  });
+}
+function reglerManettes(id, action) {
+  const m = installes().find(x => x.id === id);
+  if (!m) return { erreur: "Cet émulateur n'est plus installé." };
+  if (enCours) return { erreur: "Ferme d'abord le jeu en cours." };
+  // Un émulateur ouvert réécrirait ses réglages en se fermant.
+  if (emulateurOuvert) return { erreur: `Ferme d'abord ${emulateurOuvert.nom}.` };
+  try { return (action === 'remettre' ? manettes.remettre : manettes.configurer)(id, m.exe, app.getPath('documents'), MANETTES); } catch (e) { return { erreur: `Les réglages de ${m.nom} n'ont pas pu être écrits. (${e.code || e.message})` }; }
+}
+// Ouvre l'émulateur sans jeu, pour ses propres réglages. Borne revient devant quand il se ferme.
+function ouvrirEmulateur(id) {
+  const m = installes().find(x => x.id === id);
+  if (!m) return { erreur: "Cet émulateur n'est plus installé." };
+  if (enCours) return { erreur: "Ferme d'abord le jeu en cours." };
+  if (emulateurOuvert) return { erreur: `${emulateurOuvert.nom} est déjà ouvert.` };
+  return new Promise(ok => {
+    const enfant = spawn(m.exe, [], { cwd: path.dirname(m.exe), stdio: 'ignore' });
+    emulateurOuvert = m;
+    const fini = () => { if (emulateurOuvert !== m) return; emulateurOuvert = null; if (win && !win.isDestroyed()) { montrerBorne(); envoyer('emulateurFerme', id); } };
+    enfant.once('spawn', () => ok({ ok: true }));
+    enfant.once('error', e => { emulateurOuvert = null; ok({ erreur: `${m.nom} n'a pas pu s'ouvrir. (${e.code || e.message})` }); });
+    enfant.once('exit', fini);
+  });
+}
 async function lancer(id, manette = {}) {
   await rangement;
   if (enCours) return { erreur: 'Un jeu est déjà en cours.' };
+  if (emulateurOuvert) return { erreur: `Ferme d'abord ${emulateurOuvert.nom}, encore ouvert pour ses réglages.` };
   const jeu = jeux.find(j => j.id === id);
   if (!jeu || !fs.existsSync(jeu.id)) return { erreur: 'Ce fichier est introuvable. Relance une analyse de la bibliothèque.' };
   const moteur = moteurDe(jeu);
@@ -685,6 +721,9 @@ function poignees() {
   sur('volume', async v => await volume(v) || (['plus', 'moins', 'muet'].includes(v) ? F.volume(v) : null));
   sur('captures', captures);
   sur('enregistrerCapture', enregistrerCapture);
+  sur('etatManettes', etatManettes);
+  sur('reglerManettes', reglerManettes);
+  sur('ouvrirEmulateur', ouvrirEmulateur);
   sur('bluetooth', async () => {
     if (!MAC && process.platform !== 'win32') return { erreur: true };
     try { await shell.openExternal(MAC ? 'x-apple.systempreferences:com.apple.BluetoothSettings' : 'ms-settings:bluetooth'); return {}; } catch { return { erreur: true }; }

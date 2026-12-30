@@ -53,6 +53,8 @@ Luminosité : Réglages, Manette. Fonctionne avec la DualShock 4 (USB et Bluetoo
 
 Connexion : Réglages, Manette, « Connecter une manette en Bluetooth » rappelle les boutons à tenir et ouvre les réglages Bluetooth de Windows ou de macOS.
 
+Manettes des émulateurs : Réglages, Manette, « Configurer les manettes des émulateurs ». Borne montre l'état de chacun, règle PCSX2 et Azahar pour toutes les manettes (retour en arrière possible) et ouvre les autres sur demande (`src/manettes.js`). RPCS3 s'adapte à chaque lancement à la manette PS4, PS5 ou Xbox tenue, sans toucher à ses réglages.
+
 Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et Xbox sans fil). En Bluetooth, elle s'affiche quand la manette l'envoie. Réglages, Manette, « Tester la manette » : boutons, sticks et dérive au repos.
 
 ## Émulateurs à jour

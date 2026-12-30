@@ -81,3 +81,31 @@ test('volume : borné, lu après chaque réglage, et table COM bien lue', async 
   assert.deepEqual(await volume(-5), { niveau: 0, muet: true }); assert.deepEqual(await volume('plus'), { niveau: 0, muet: true });
   delete process.env.BORNE_VOLUME;
 });
+test('manettes : PCSX2 et Azahar réglés pour toutes les manettes, puis remis comme avant', () => {
+  const M = require('../src/manettes'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'borne-')), memo = path.join(d, 'memo');
+  const mettre = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); }, voir = f => fs.readFileSync(f, 'utf8');
+  const exe = path.join(d, 'p', 'pcsx2-qt.exe'), ini = path.join(d, 'p', 'inis', 'PCSX2.ini');
+  mettre(path.join(d, 'p', 'portable.txt'), '');
+  assert.equal(M.etat('pcsx2', exe, d), 'absent'); assert.ok(M.configurer('pcsx2', exe, d, memo).erreur);
+  const avant = '[UI]\r\nX = 1\r\n\r\n[InputSources]\r\nSDL = false\r\n\r\n[Pad1]\r\nType = DualShock2\r\nDeadzone = 0\r\nCross = Keyboard/K\r\n\r\n[Pad2]\r\nType = None\r\n';
+  mettre(ini, avant); assert.equal(M.etat('pcsx2', exe, d), 'aregler');
+  assert.deepEqual(M.configurer('pcsx2', exe, d, memo), { ok: true }); assert.equal(M.etat('pcsx2', exe, d), 'toutes');
+  assert.match(voir(ini), /Deadzone = 0\r\nCross = SDL-0\/FaceSouth\r\n/); assert.match(voir(ini), /\r\n\r\n\[Pad2\]\r\nType = None\r\n$/); assert.ok(M.modifie('pcsx2', memo));
+  M.configurer('pcsx2', exe, d, memo); M.remettre('pcsx2', exe, d, memo); assert.equal(voir(ini), avant); assert.ok(!M.modifie('pcsx2', memo));
+  const az = path.join(d, 'a', 'azahar.exe'), qt = path.join(d, 'a', 'user', 'config', 'qt-config.ini');
+  const vieux = '[Controls]\nprofile=0\nprofile\\default=true\nprofiles\\1\\name=Default\nprofiles\\1\\button_a="api:controller,button:1,engine:sdl,guid:03,port:0"\nprofiles\\size=1\n\n[Core]\ncpu=100\n';
+  mettre(qt, vieux); assert.equal(M.etat('azahar', az, d), 'aregler'); M.configurer('azahar', az, d, memo); assert.equal(M.etat('azahar', az, d), 'toutes');
+  assert.match(voir(qt), /^profiles\\1\\button_a="api:controller,button:1,engine:sdl,guid:0,maptype:all,port:0"$/m); assert.match(voir(qt), /\n\n\[Core\]\ncpu=100\n$/);
+  M.remettre('azahar', az, d, memo); assert.equal(voir(qt), vieux);
+});
+test('RPCS3 suit la manette tenue, en gardant les touches choisies', () => {
+  const { adapter } = require('../src/rpcs3');
+  const p = 'Player 1 Input:\n  Handler: DualShock 4\n  Device: "DS4 Pad #1"\n  Config:\n    Start: Options\n    PS Button: "Options&Share,PS Button"\n    Cross: Circle\n    L2: L2\n    Left Stick Left: LS X-\n    Left Stick Deadzone: 40\n    Color Value B: 20\n  Buddy Device: ""\nPlayer 2 Input:\n  Handler: "Null"\n  Config:\n    Cross: ""\n';
+  assert.equal(adapter(p, 'dualshock4'), p); assert.equal(adapter(p, null), p);
+  const s = adapter(p, 'dualsense'); assert.equal(s, p.replace('DualShock 4', 'DualSense').replace('DS4 Pad', 'DualSense Pad'));
+  const x = adapter(p, 'xinput'); assert.match(x, /Handler: XInput\n  Device: "XInput Pad #1"/); assert.match(x, /Start: Start\n    PS Button: "Start&Back,Guide"\n    Cross: B\n    L2: LT\n    Left Stick Left: LS X-\n    Left Stick Deadzone: 7849\n/);
+  assert.equal(adapter(x, 'dualshock4'), p); assert.ok(x.endsWith(p.slice(p.indexOf('Player 2'))));
+  assert.equal(adapter(p.replace('DualShock 4', 'SDL'), 'xinput'), p.replace('DualShock 4', 'SDL'));
+  assert.match(adapter('', 'dualsense'), /^Player 1 Input:\n  Handler: DualSense\n[^]*    Cross: Cross\n/);
+  assert.match(adapter(p.replace('DualShock 4', 'Keyboard'), 'xinput'), /Handler: XInput\n[^]*    Cross: A\n[^]*Player 2 Input:/);
+});
