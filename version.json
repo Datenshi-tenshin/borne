@@ -1,9 +1,9 @@
 {
- "version": "0.20.0",
- "sha256": "753be49e62bb1dafc65e6c91f1253143ca98bece130e3ed94eb8b8c8501c39a0",
+ "version": "0.20.1",
+ "sha256": "09ab86b5f6368335128044223e89762835c70247e53154cb6593310b5c205f71",
  "electron": "45.8.2",
  "notes": [
-  "Dossiers : nom, couverture, couleur, ordre des jeux et place sur l'accueil",
-  "Un jeu ne se range que dans un seul dossier"
+  "Réglages, Manette : connecter une manette en Bluetooth",
+  "Dossiers : la couleur choisie se voit aussi avec une image"
  ]
 }
