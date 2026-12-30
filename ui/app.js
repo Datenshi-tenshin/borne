@@ -1064,7 +1064,7 @@ let versionsMoteurs = {};
 // L'association se fait dans les réglages du système ; Borne dit quels boutons tenir et ouvre la bonne page.
 function connecterManette() {
   const l = [['PS4', 'Tiens Share et PS, jusqu\'à ce que la barre clignote vite.'], ['PS5', 'Tiens Create et PS, jusqu\'à ce que la barre clignote vite.'], ['Xbox', 'Allume-la, puis tiens le petit bouton rond du dessus.'], ['Switch Pro', 'Tiens le petit bouton rond du dessus.']];
-  const e = ouvrir(`<div class="panneau boite associer"><h1>Connecter une manette</h1><p>1. Manette éteinte, mets-la en recherche :</p><dl class="faits">${l.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>
+  const e = ouvrir(`<div class="panneau boite associer"><h1>Connecter une manette</h1><p>Déjà associée à ce ${PC} ? Appuie simplement sur son bouton PS ou Xbox.</p><p>1. Sinon, manette éteinte, mets-la en recherche :</p><dl class="faits">${l.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>
   <p>2. ${borne.mac ? 'Dans les réglages Bluetooth, choisis la manette, puis « Se connecter ».' : 'Dans Windows, choisis « Ajouter un appareil », « Bluetooth », puis la manette. Une manette PlayStation s\'appelle « Wireless Controller ».'} Il faut la souris ou le clavier pour cette étape.</p>
   <div class="boutons"><button class="btn fort" data-ok data-depart>${ICONES.bluetooth}Ouvrir le Bluetooth</button><button class="btn" data-non>Fermer</button></div></div>`, { fin: () => removeEventListener('gamepadconnected', arrivee) });
   // Le navigateur l'annonce au premier bouton appuyé sur la nouvelle manette, Borne au premier plan.
