@@ -1,9 +1,9 @@
 {
- "version": "0.20.1",
- "sha256": "09ab86b5f6368335128044223e89762835c70247e53154cb6593310b5c205f71",
+ "version": "0.21.0",
+ "sha256": "31076bc9e5319e5e9e8bc91dd3cd0e5075b0e303ab7cbcc38141d073b19c17f9",
  "electron": "45.8.2",
  "notes": [
-  "Réglages, Manette : connecter une manette en Bluetooth",
-  "Dossiers : la couleur choisie se voit aussi avec une image"
+  "Réglages, Manette : configurer les manettes des émulateurs installés",
+  "Jeux PS3 : Borne suit la manette PS4, PS5 ou Xbox que tu tiens"
  ]
 }
