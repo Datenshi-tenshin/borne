@@ -31,7 +31,10 @@ const ReglagesJeu = (() => {
   const valides = (moteur, r) => Object.fromEntries(Object.entries(CHOIX[moteur] || {}).filter(([k, [, l]]) => l.some(([v]) => v === r?.[k])).map(([k]) => [k, r[k]]));
   // Image plus fine sans perte de vitesse, mesurée avec une bonne carte graphique. Un choix fait pour un jeu passe avant.
   const CONSEILS = { rpcs3: { resolution: '200', filtrage: '16' }, pcsx2: { resolution: '4', filtrage: '16' } };
-  const pour = (moteur, r, conseils) => ({ ...(conseils ? CONSEILS[moteur] : null), ...r });
+  const pour = (moteur, r, conseils) => {
+    const c = (conseils && CONSEILS[moteur]) || {}, seuls = Object.keys(c).filter(k => !(r && k in r));
+    return { ...c, ...r, ...(seuls.length && { conseilles: seuls }) };
+  };
   return { CHOIX, CONSEILS, valides, pour };
 })();
 if (typeof module !== 'undefined') module.exports = ReglagesJeu;

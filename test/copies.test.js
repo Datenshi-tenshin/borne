@@ -94,3 +94,22 @@ test('Azahar : les réglages généraux reviennent après la partie', () => {
   const apres = fs.readFileSync(qt, 'utf8'); assert.ok(apres.includes(`${S}=F5`)); assert.match(apres, /Quick%20Load\\KeySeq\\default=true/);
   im.appliquer({ id: 'azahar', exe: path.join(d, 'azahar.exe') }, {}, {}, d); im.rendre(d); assert.equal(fs.readFileSync(qt, 'utf8'), apres); // et encore à la partie suivante
 });
+
+test('PS3 : les réglages officiels du jeu sont gardés quand Borne ajoute les siens', () => {
+  const J = require('../ui/reglagesjeu'), d = tmp(), exe = path.join(d, 'rpcs3.exe'), c = path.join(d, 'config');
+  const mettre = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
+  const cfg = 'Core:\n  SPU Decoder: Recompiler (LLVM)\n  Libraries Control:\n    - a.sprx:hle\n    - b.sprx:lle\n  PPU Threads: 2\nVideo:\n  Read Color Buffers: false\n  Resolution Scale: 100\n  Anisotropic Filter Override: 0\n  Vulkan:\n    Adapter: RTX\n    Asynchronous Texture Streaming: false\nAudio:\n  Volume: 100\n';
+  mettre(path.join(c, 'config.yml'), cfg);
+  const lancer = (serie, siens, conseils = true) => fs.readFileSync(I.appliquer({ id: 'rpcs3', exe }, { serie }, J.pour('rpcs3', siens, conseils), d)[1], 'utf8');
+  const officiel = 'Video:\n  Vulkan:\n    Asynchronous Texture Streaming: true\n  Read Color Buffers: true\n  Anisotropic Filter Override: 0\nCore:\n  SPU Decoder: Recompiler (ASMJIT)\n  Libraries Control:\n    - c.sprx:lle';
+  mettre(path.join(c, 'GuiConfigs', 'config_database.dat'), JSON.stringify({ return_code: 0, games: { BLES01178: { config: officiel } } }));
+  const attendu = cfg.replace('(LLVM)', '(ASMJIT)').replace('    - a.sprx:hle\n    - b.sprx:lle', '    - c.sprx:lle').replace('Buffers: false', 'Buffers: true').replace('Streaming: false', 'Streaming: true').replace('Scale: 100', 'Scale: 200');
+  assert.equal(lancer('BLES01178'), attendu);
+  // Un filtrage choisi pour ce jeu passe quand même.
+  assert.match(lancer('BLES01178', { filtrage: '16' }), /Filter Override: 16/);
+  // Jeu absent de la liste, puis réglage du jeu fait par la personne : la liste ne sert pas.
+  assert.equal(lancer('BLES00001'), cfg.replace('Scale: 100', 'Scale: 200').replace('Override: 0', 'Override: 16'));
+  mettre(path.join(c, 'custom_configs', 'config_BLES01178.yml'), cfg);
+  assert.match(lancer('BLES01178'), /Read Color Buffers: false/);
+  mettre(path.join(c, 'GuiConfigs', 'config_database.dat'), 'abîmé'); assert.match(lancer('BLES00002'), /Scale: 200/);
+});

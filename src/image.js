@@ -23,12 +23,51 @@ function modifier(texte, partie, valeurs, yaml) {
   return lignes.join(nl);
 }
 
-function ps3(exe, serie, r, sortie) {
+// Ajoute à une configuration de RPCS3 les seules valeurs d'une autre, partielle, en gardant tout le reste.
+function fusionner(texte, ajout) {
+  const nl = texte.includes('\r\n') ? '\r\n' : '\n', lignes = texte.trimEnd().split(/\r?\n/), pile = [];
+  const marge = l => l.search(/\S/), suite = (l, d) => l.trim() === '' || marge(l) > d || (marge(l) === d && l.trim().startsWith('- '));
+  const fin = i => { let j = i + 1; while (j < lignes.length && suite(lignes[j], marge(lignes[i]))) j++; return j; };
+  const lu = ajout.split(/\r?\n/).filter(l => l.trim());
+  for (let n = 0; n < lu.length; n++) {
+    const m = lu[n].match(/^( *)([^-\s:][^:]*):(.*)$/);
+    if (!m) continue;
+    const d = m[1].length;
+    while (pile.length && pile.at(-1).d >= d) pile.pop();
+    const cle = `${'  '.repeat(pile.length)}${m[2]}:`, debut = pile.length ? pile.at(-1).i + 1 : 0, borne = pile.length ? fin(pile.at(-1).i) : lignes.length;
+    let i = lignes.findIndex((l, k) => k >= debut && k < borne && (l === cle || l.startsWith(`${cle} `)));
+    // Une liste remplace l'ancienne en entier, comme dans RPCS3.
+    const liste = [];
+    while (!m[3].trim() && lu[n + 1]?.trim().startsWith('- ')) liste.push(`${'  '.repeat(pile.length + 1)}${lu[++n].trim()}`);
+    if (m[3].trim() || liste.length) {
+      const neuf = [m[3].trim() ? `${cle} ${m[3].trim()}` : cle, ...liste];
+      if (i >= 0) lignes.splice(i, fin(i) - i, ...neuf); else lignes.splice(debut, 0, ...neuf);
+      continue;
+    }
+    if (i < 0) { i = pile.length ? debut : lignes.length; lignes.splice(i, 0, cle); }
+    pile.push({ d, i });
+  }
+  return lignes.join(nl) + nl;
+}
+// RPCS3 a une liste officielle de réglages par jeu, mais l'ignore dès qu'on lui donne un fichier : Borne les y recopie.
+function officiels(dossiers, serie) {
+  for (const d of dossiers) try {
+    const c = JSON.parse(lire(path.join(d, 'GuiConfigs', 'config_database.dat'))).games[serie].config;
+    if (typeof c === 'string') return c;
+  } catch { /* pas de liste, ou jeu absent */ }
+  return '';
+}
+function ps3(exe, serie, r, sortie, conseilles = []) {
   const ici = donnees.rpcs3(exe), portable = path.join(ici, 'portable');
   const base = fs.existsSync(portable) ? portable : ici;
-  for (const d of [path.join(base, 'config'), base]) {
-    const source = (serie && lire(path.join(d, 'custom_configs', `config_${serie}.yml`))) || lire(path.join(d, 'config.yml'));
-    if (!source) continue;
+  const dossiers = [path.join(base, 'config'), base];
+  for (const d of dossiers) {
+    // Comme dans RPCS3 : un réglage du jeu fait par la personne passe avant la liste officielle.
+    const sien = serie && lire(path.join(d, 'custom_configs', `config_${serie}.yml`)), general = sien || lire(path.join(d, 'config.yml'));
+    if (!general) continue;
+    const liste = sien || !serie ? '' : officiels(dossiers, serie), source = liste ? fusionner(general, liste) : general;
+    // La liste coupe le filtrage dans les jeux dont il abîme l'image : un simple conseil de Borne ne le remet pas.
+    if (conseilles.includes('filtrage') && /^ +Anisotropic Filter Override:/m.test(liste)) r = { ...r, filtrage: undefined };
     const v = {};
     if (r.resolution) v['Resolution Scale'] = r.resolution;
     if (r.filtrage) v['Anisotropic Filter Override'] = r.filtrage;
@@ -136,6 +175,6 @@ function appliquer(moteur, jeu, reglages, sortie, documents) {
   if (moteur.id === 'azahar') { n3ds(moteur.exe, jeu.idTitre, r, sortie); return []; }
   if (moteur.id === 'ppsspp') { ppsspp.appliquer(moteur.exe, jeu.id, r, sortie, documents); return []; }
   if (moteur.id === 'pcsx2') return ps2(moteur.exe, jeu, r, sortie, documents);
-  return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie) : [];
+  return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie, reglages.conseilles) : [];
 }
-module.exports = { accepteReglages, appliquer, rendre, modifier, retroarch: r => retroarch(valides('retroarch', r)) };
+module.exports = { accepteReglages, appliquer, rendre, modifier, fusionner, retroarch: r => retroarch(valides('retroarch', r)) };
