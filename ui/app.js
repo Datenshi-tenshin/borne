@@ -155,6 +155,12 @@ function vide(titre, texte) {
 }
 // Un jeu rangé dans un dossier ne se voit plus que dans ce dossier, et dans la bibliothèque.
 const dossierDe = id => profil()?.dossiers.find(d => d.jeux.includes(id));
+// Un jeu n'est que dans un dossier : le premier, si un ancien profil l'avait rangé dans plusieurs.
+function jeuxDe(d) {
+  const joues = profil().joues, l = jouables(d.jeux).filter(j => dossierDe(j.id) === d);
+  if (d.tri === 'nom') return l.sort((a, b) => a.titre.localeCompare(b.titre, 'fr', { numeric: true }));
+  return d.tri === 'recent' ? l.sort((a, b) => (joues[b.id]?.dernier || 0) - (joues[a.id]?.dernier || 0)) : l;
+}
 function accueil() {
   const p = profil(), joues = p?.joues || {};
   const recents = etat.jeux.filter(j => !dossierDe(j.id)).sort((a, b) => (joues[b.id]?.dernier || 0) - (joues[a.id]?.dernier || 0)).slice(0, 10);
@@ -165,7 +171,18 @@ function accueil() {
   vue.innerHTML = `<div id="rangee">${t('web', 'icone', ICONES.web, 'Navigateur')}${recents.map(j => t(j.id, '', art(j), j.titre)).join('')}${(p?.dossiers || []).map(d => t('d:' + d.id, '', mosaique(d), 'Dossier ' + d.nom)).join('')}${t('nouveau', 'icone', ICONES.plus, 'Nouveau dossier')}${t('biblio', 'icone', ICONES.biblio, 'Bibliothèque')}</div><section id="fiche"></section>`;
   fiche();
 }
-const mosaique = d => `<span class="mosaique">${[0, 1, 2, 3].map(i => { const j = jouables(d.jeux)[i]; return j ? (j.image ? art(j) : `<span>${art(j)}</span>`) : '<span></span>'; }).join('')}</span>`;
+// Sortir un jeu de tout dossier, et le mettre dans d s'il est donné.
+function ranger(id, d) {
+  for (const x of profil().dossiers) x.jeux = x.jeux.filter(j => j !== id);
+  if (d) d.jeux.push(id);
+}
+// Couverture d'un dossier : ses jeux, un symbole ou une image. l : jeux à montrer, quand le dossier n'est pas encore enregistré.
+function mosaique(d, l = jeuxDe(d)) {
+  if (d.style === 'image' && d.photo) return `<img src="${esc(d.photo)}" alt="">`;
+  const teinte = d.teinte == null ? '' : `style="--d:${+d.teinte}"`;
+  if (d.style === 'symbole') return `<span class="embleme ${teinte ? 'teinte' : ''}" ${teinte}>${avatar(d.symbole || 0, d.teinte ?? 214)}</span>`;
+  return `<span class="mosaique ${teinte ? 'teinte' : ''}" ${teinte}>${[0, 1, 2, 3].map(i => { const j = l[i]; return j ? (j.image ? art(j) : `<span>${art(j)}</span>`) : '<span></span>'; }).join('')}</span>`;
+}
 function fiche() {
   const j = jeu(choisi), p = profil();
   if (j) {
@@ -176,11 +193,11 @@ function fiche() {
   }
   const d = p?.dossiers.find(x => 'd:' + x.id === choisi);
   decor(null);
-  const [titre, texte, a, b] = d ? [d.nom, `Dossier de ${jouables(d.jeux).length} jeu${jouables(d.jeux).length > 1 ? 'x' : ''}`, 'dossier', 'Ouvrir'] : {
+  const [titre, texte, a, b] = d ? [d.nom, jeuxDe(d).length ? `Dossier de ${jeuxDe(d).length} jeu${jeuxDe(d).length > 1 ? 'x' : ''}` : 'Dossier vide', 'dossier', 'Ouvrir'] : {
     web: ['Navigateur', 'Recherche avec DuckDuckGo, sans quitter la console.', 'web', 'Ouvrir'],
     nouveau: ['Nouveau dossier', 'Range tes jeux comme tu veux : par série, par humeur, par joueur.', 'nouveau', 'Créer'],
     biblio: ['Bibliothèque', `${etat.jeux.length} jeux, classés par console.`, 'biblio', 'Ouvrir'] }[choisi];
-  $('#fiche').innerHTML = `<h1>${esc(titre)}</h1><p>${esc(texte)}</p>${d && d.jeux.length ? `<div class="apercus">${jouables(d.jeux).slice(0, 8).map(j => `<span class="mini">${art(j)}</span>`).join('')}</div>` : ''}<div class="boutons"><button class="btn fort" data-a="tuile" data-cle="jouer">${b}</button>${a === 'dossier' ? `<button class="btn" data-a="optionsDossier" data-id="${esc(d.id)}">${ICONES.points}Modifier</button>` : ''}</div>`;
+  $('#fiche').innerHTML = `<h1>${esc(titre)}</h1><p>${esc(texte)}</p>${d && jeuxDe(d).length ? `<div class="apercus">${jeuxDe(d).slice(0, 8).map(j => `<span class="mini">${art(j)}</span>`).join('')}</div>` : ''}<div class="boutons"><button class="btn fort" data-a="tuile" data-cle="jouer">${b}</button>${a === 'dossier' ? `<button class="btn" data-a="optionsDossier" data-id="${esc(d.id)}">${ICONES.points}Modifier</button>` : ''}</div>`;
 }
 
 let recherche = '';
@@ -435,13 +452,13 @@ function editerProfil(p, nouveau) {
   });
 }
 // Photo du PC, image d'un jeu ou capture : tout sauf la première se choisit à la manette.
-function choisirImage() {
+function choisirImage(pour = 'profil') {
   return new Promise(ok => {
     let choix = null;
     const depuis = async r => {
       if (siDemo(r) || !r) return ok(null);
       if (r.erreur) { avis(r.erreur, '', ICONES.alerte); return ok(null); }
-      ok(await recadrer(r.donnees));
+      ok(await recadrer(r.donnees, pour !== 'profil'));
     };
     const galerie = async (titre, l, vide) => {
       if (!l.length) { message(titre, vide); return ok(null); }
@@ -450,11 +467,11 @@ function choisirImage() {
       depuis(await borne.lirePhoto(url));
     };
     const actions = [
-      [`Choisir une photo sur le ${PC}`, async () => { const c = await viaManette('Photo du profil', 'image'); depuis(c === null ? null : await borne.choisirPhoto(c)); }, 'JPG, PNG, WebP ou GIF'],
+      [`Choisir une photo sur le ${PC}`, async () => { const c = await viaManette(pour === 'profil' ? 'Photo du profil' : 'Image du dossier', 'image'); depuis(c === null ? null : await borne.choisirPhoto(c)); }, 'JPG, PNG, WebP ou GIF'],
       ["Utiliser l'image d'un jeu", () => galerie("Image d'un jeu", etat.jeux.filter(j => j.image).map(j => ({ url: j.image, nom: j.titre })), "Aucun jeu n'a encore d'image.")],
       ['Utiliser une capture', async () => galerie('Captures', await borne.captures(), 'Aucune capture pour le moment.')],
     ];
-    const e = menu('Image personnalisée', 'Elle est copiée dans ton profil.', actions.map(([n, f, s]) => [n, () => { choix = f; }, s]));
+    const e = menu('Image personnalisée', pour === 'profil' ? 'Elle est copiée dans ton profil.' : 'Elle est copiée dans ton dossier.', actions.map(([n, f, s]) => [n, () => { choix = f; }, s]));
     e.options.fin = () => setTimeout(() => (choix ? choix() : ok(null)));
   });
 }
@@ -465,15 +482,15 @@ function choisirDans(titre, l) {
     e.addEventListener('click', ev => { const c = ev.target.closest('[data-c]'); if (c) r = l[c.dataset.c].url; if (c || ev.target.closest('[data-fin]')) fermer(); });
   });
 }
-// Cadrage dans un cercle, à la souris (glisser, molette) ou avec les boutons.
-function recadrer(donnees) {
+// Cadrage dans un cercle (ou un carré, pour un dossier), à la souris (glisser, molette) ou avec les boutons.
+function recadrer(donnees, carre) {
   return new Promise(ok => {
     const image = new Image();
     image.onerror = () => { avis("Cette image n'a pas pu être lue", '', ICONES.alerte); ok(null); };
     image.onload = () => {
       let r = null, zoom = 1, x = 0, y = 0;
       const N = 320, base = Math.max(N / image.width, N / image.height);
-      const e = ouvrir(`<div class="panneau boite recadrage"><h1>Cadrer l'image</h1><canvas width="${N}" height="${N}"></canvas>
+      const e = ouvrir(`<div class="panneau boite recadrage ${carre ? 'carre' : ''}"><h1>Cadrer l'image</h1><canvas width="${N}" height="${N}"></canvas>
       <div class="boutons"><button class="btn" data-z="1.15" data-depart>Agrandir</button><button class="btn" data-z=".87">Réduire</button></div>
       <div class="boutons"><button class="btn" data-x="1">Gauche</button><button class="btn" data-x="-1">Droite</button><button class="btn" data-y="1">Haut</button><button class="btn" data-y="-1">Bas</button></div>
       <div class="boutons"><button class="btn fort" data-ok>Utiliser cette image</button><button class="btn" data-non>Annuler</button></div></div>`, { fin: () => ok(r) });
@@ -699,15 +716,15 @@ function changerImage(id, fond) {
 async function nouveauDossier(avec) {
   const nom = await saisir('Nom du dossier', '');
   if (!nom) return;
-  const d = { id: nouvelId(), nom: nom.slice(0, 32), jeux: avec ? [avec] : [] };
-  profil().dossiers.push(d); sauver();
+  const d = { id: nouvelId(), nom: nom.slice(0, 32), jeux: [] };
+  profil().dossiers.push(d); if (avec) ranger(avec, d); sauver();
   if (avec) { avis(`Ajouté à ${d.nom}`, jeu(avec)?.titre, jeu(avec) || ICONES.dossier); dessiner(true); } else { choisi = 'd:' + d.id; aller('accueil'); ouvrirDossier(d.id); remplir(d.id); }
 }
 // Un dossier s'ouvre dans une fenêtre, par-dessus l'accueil.
 function ouvrirDossier(id) {
   const contenu = d => {
-    const l = jouables(d.jeux), n = l.length;
-    return `<div class="halo" aria-hidden="true">${l[0] ? illustre(l[0]) : ''}</div><div class="entete-fen"><span class="signe">${ICONES.dossier}</span><div><h1>${esc(d.nom)}</h1><p>${n ? `${n} jeu${n > 1 ? 'x' : ''}` : 'Ce dossier est vide.'}</p></div><button class="btn" data-a="optionsDossier" data-id="${esc(id)}" data-cle="modifier">${ICONES.points}Modifier</button></div><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}${reprisePrete(j) ? '<small>En veille</small>' : ''}</span></button>`).join('')}<button class="jeu" data-a="remplir" data-id="${esc(id)}" data-cle="remplir" ${n ? '' : 'data-depart'}><span class="art ajout">${ICONES.plus}</span><span>Ajouter ou retirer</span></button></div>`;
+    const l = jeuxDe(d), n = l.length;
+    return `<div class="halo ${d.teinte == null ? '' : 'teinte'}" ${d.teinte == null ? '' : `style="--d:${+d.teinte}"`} aria-hidden="true">${d.style === 'image' && d.photo ? mosaique(d) : d.teinte == null && l[0] ? illustre(l[0]) : ''}</div><div class="entete-fen"><span class="signe ${n || d.style ? 'couverture' : ''}">${n || d.style ? mosaique(d) : ICONES.dossier}</span><div><h1>${esc(d.nom)}</h1><p>${n ? `${n} jeu${n > 1 ? 'x' : ''}` : 'Ce dossier est vide.'}</p></div><button class="btn" data-a="optionsDossier" data-id="${esc(id)}" data-cle="modifier">${ICONES.points}Modifier</button></div><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}${reprisePrete(j) ? '<small>En veille</small>' : ''}</span></button>`).join('')}<button class="jeu" data-a="remplir" data-id="${esc(id)}" data-cle="remplir" ${n ? '' : 'data-depart'}><span class="art ajout">${ICONES.plus}</span><span>Ajouter ou retirer</span></button></div>`;
   };
   const trouver = () => profil()?.dossiers.find(d => d.id === id), d = trouver();
   if (!d) return;
@@ -721,20 +738,62 @@ function ouvrirDossier(id) {
 }
 function remplir(id) {
   const d = profil().dossiers.find(x => x.id === id), vide = !d.jeux.length;
-  const e = ouvrir(`<div class="panneau menu liste"><h1>${esc(d.nom)}</h1><p>Choisis les jeux à y ranger.</p>${etat.jeux.map(j => ligne('', j.titre, sys(j.systeme).nom, `<em>${d.jeux.includes(j.id) ? 'Ajouté' : ''}</em>`, `data-j="${esc(j.id)}"`)).join('')}<button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(); if (vide && d.jeux.length) e.retourA = 'j:' + jouables(d.jeux)[0]?.id; } });
+  // Seulement les jeux libres et ceux de ce dossier : un jeu ne peut pas être dans deux dossiers.
+  const libres = etat.jeux.filter(j => [undefined, d].includes(dossierDe(j.id))), pris = etat.jeux.length - libres.length;
+  const ailleurs = pris > 1 ? `${pris} jeux sont déjà rangés dans d'autres dossiers.` : pris ? "1 jeu est déjà rangé dans un autre dossier." : '';
+  const aide = libres.length ? `Choisis les jeux à y ranger.${ailleurs ? ` ${ailleurs}` : ''}` : etat.jeux.length ? 'Tous tes jeux sont déjà rangés dans d\'autres dossiers.' : "Tu n'as pas encore de jeu.";
+  const e = ouvrir(`<div class="panneau menu liste"><h1>${esc(d.nom)}</h1><p>${esc(aide)}</p>${libres.map(j => ligne('', j.titre, sys(j.systeme).nom, `<em>${d.jeux.includes(j.id) ? 'Ajouté' : ''}</em>`, `data-j="${esc(j.id)}"`)).join('')}<button class="btn fort" data-fini>Terminé</button></div>`, { fin: () => { sauver(); dessiner(); if (vide && d.jeux.length) e.retourA = 'j:' + jeuxDe(d)[0]?.id; } });
   e.addEventListener('click', ev => {
     if (ev.target.closest('[data-fini]')) return fermer();
     const b = ev.target.closest('[data-j]'); if (!b) return;
     const dedans = d.jeux.includes(b.dataset.j);
-    d.jeux = dedans ? d.jeux.filter(x => x !== b.dataset.j) : [...d.jeux, b.dataset.j];
+    ranger(b.dataset.j, dedans ? null : d);
     b.querySelector('em').textContent = dedans ? '' : 'Ajouté';
   });
+}
+const COUVERTURES = [[undefined, 'Ses jeux'], ['symbole', 'Symbole'], ['image', 'Image']], TRIS = [[undefined, "Ordre d'ajout"], ['nom', 'De A à Z'], ['recent', 'Derniers joués']];
+// Rien n'est changé avant « Enregistrer ».
+function personnaliserDossier(d) {
+  const b = { nom: d.nom, style: d.style, symbole: d.symbole ?? 0, photo: d.photo, teinte: d.teinte, tri: d.tri }, l = jeuxDe(d);
+  const e = ouvrir(`<div class="panneau boite editeur"><div class="apercu"><span id="d-vue"></span><b id="d-nom"></b></div><div><h1>Personnaliser le dossier</h1>
+  <div class="boutons"><button class="btn" data-e="nom" data-cle="nom" data-depart>${ICONES.crayon}Nom</button></div>
+  <h2>Couverture</h2><span class="segments" id="d-styles"></span><div class="avatars" id="d-symboles"></div><h2>Couleur</h2><div class="avatars couleurs" id="d-couleurs"></div><h2>Ordre des jeux</h2><span class="segments" id="d-tris"></span>
+  <div class="boutons"><button class="btn fort" data-e="ok">Enregistrer</button><button class="btn" data-e="non">Annuler</button></div></div></div>`);
+  const choix = (k, liste, actuel) => liste.map(([v, n]) => `<button data-${k}="${v || ''}" data-cle="${k}:${v || ''}" aria-pressed="${v === actuel}">${n}</button>`).join('');
+  const montrer = () => {
+    const cle = document.activeElement?.dataset?.cle;
+    e.querySelector('#d-vue').innerHTML = mosaique(b, l); e.querySelector('#d-nom').textContent = b.nom;
+    e.querySelector('.apercu').style.setProperty('--h', b.teinte ?? 222);
+    e.querySelector('#d-styles').innerHTML = choix('s', COUVERTURES, b.style); e.querySelector('#d-tris').innerHTML = choix('o', TRIS, b.tri);
+    e.querySelector('#d-symboles').hidden = b.style !== 'symbole';
+    e.querySelector('#d-symboles').innerHTML = [...Array(16).keys()].map(i => `<button data-n="${i}" data-cle="n:${i}" aria-label="Symbole ${i + 1}" aria-pressed="${i === b.symbole}">${avatar(i, b.teinte ?? 214)}</button>`).join('');
+    e.querySelector('#d-couleurs').innerHTML = `<button class="auto" data-c="" data-cle="c:" aria-label="Couleur automatique" aria-pressed="${b.teinte == null}"></button>` + TEINTES.map((t, i) => `<button data-c="${t}" data-cle="c:${t}" aria-label="Couleur ${i + 1}" aria-pressed="${t === b.teinte}" style="background:hsl(${t} 62% 46%)"></button>`).join('');
+    [...e.querySelectorAll('[data-cle]')].find(x => x.dataset.cle === cle)?.focus();
+  };
+  montrer();
+  e.addEventListener('click', async ev => {
+    const t = ev.target.closest('button')?.dataset; if (!t) return;
+    if (t.n) b.symbole = +t.n;
+    if (t.c !== undefined) b.teinte = t.c ? +t.c : undefined;
+    if (t.o !== undefined) b.tri = t.o || undefined;
+    if (t.s === 'image') { const photo = await choisirImage('dossier'); if (photo) { b.photo = photo; b.style = 'image'; } } else if (t.s !== undefined) b.style = t.s || undefined;
+    if (t.e === 'nom') { const nom = await saisir('Nom du dossier', b.nom); if (nom) b.nom = nom.slice(0, 32); }
+    if (t.e === 'non') return fermer();
+    if (t.e === 'ok') { if (b.style !== 'image') delete b.photo; Object.assign(d, b); if (!b.photo) delete d.photo; sauver(); fermer(); return dessiner(true); }
+    montrer();
+  });
+}
+function deplacerDossier(id) {
+  const l = profil().dossiers, i = l.findIndex(x => x.id === id), d = l[i];
+  const vers = n => { l.splice(i, 1); l.splice(n, 0, d); sauver(); dessiner(true); deplacerDossier(id); };
+  menu(d.nom, `Place ${i + 1} sur ${l.length}`, [...(i ? [['Avancer', () => vers(i - 1)]] : []), ...(i < l.length - 1 ? [['Reculer', () => vers(i + 1)]] : []), ['Terminé', () => {}]]);
 }
 function optionsDossier(id) {
   const p = profil(), d = p.dossiers.find(x => x.id === id);
   menu(d.nom, '', [
     ['Choisir les jeux', () => remplir(id)],
-    ['Renommer', async () => { const n = await saisir('Nom du dossier', d.nom); if (n) { d.nom = n.slice(0, 32); sauver(); dessiner(true); } }],
+    ['Personnaliser', () => personnaliserDossier(d), 'Nom, couverture, couleur et ordre des jeux'],
+    ...(p.dossiers.length > 1 ? [["Déplacer sur l'accueil", () => deplacerDossier(id), 'Changer sa place parmi tes dossiers']] : []),
     ['Supprimer le dossier', () => message(`Supprimer ${d.nom} ?`, "Ses jeux reviennent sur l'accueil.", [['Annuler', () => {}], ['Supprimer', () => { p.dossiers = p.dossiers.filter(x => x !== d); sauver(); dessiner(); }]])],
   ]);
 }
@@ -754,9 +813,10 @@ function options(id) {
   menu(j.titre, sys(j.systeme).nom + (j.serie ? `, ${j.serie}` : ''), [
     ...(reprisePrete(j) && enJeu !== id ? [['Reprendre la partie en veille', () => lancer(id), quand(reprisePrete(j).date)], ['Démarrer normalement', () => message('Démarrer normalement ?', 'Le jeu repart du début, avec tes sauvegardes. La partie en veille sera effacée après une minute de jeu.', [['Annuler', () => {}], ['Démarrer', () => lancer(id, true)]])]] : [['Jouer', () => lancer(id)]]),
     [p.favoris.includes(id) ? 'Retirer des favoris' : 'Ajouter aux favoris', () => favori(id)],
-    ['Ranger dans un dossier', () => menu('Ranger dans un dossier', j.titre, [
-      ...p.dossiers.map(d => { const dedans = d.jeux.includes(id); return [d.nom, () => { d.jeux = dedans ? d.jeux.filter(x => x !== id) : [...d.jeux, id]; sauver(); avis(dedans ? `Retiré de ${d.nom}` : `Ajouté à ${d.nom}`, j.titre, j); dessiner(true); }, '', `<em>${dedans ? 'Retirer' : ''}</em>`]; }),
-      ['Nouveau dossier', () => nouveauDossier(id)]])],
+    dossierDe(id) ? [`Retirer du dossier ${dossierDe(id).nom}`, () => { const d = dossierDe(id); ranger(id); sauver(); avis(`Retiré de ${d.nom}`, j.titre, j); dessiner(true); }]
+      : ['Ranger dans un dossier', () => menu('Ranger dans un dossier', j.titre, [
+        ...p.dossiers.map(d => [d.nom, () => { ranger(id, d); sauver(); avis(`Ajouté à ${d.nom}`, j.titre, j); dessiner(true); }, '', '', `<span class="picto couverture">${mosaique(d)}</span>`]),
+        ['Nouveau dossier', () => nouveauDossier(id), '', '', `<span class="picto">${ICONES.plus}</span>`]])],
     ['Sauvegardes', () => sauvegardes(id), 'Revenir à une partie précédente'],
     ...(sys(j.systeme).prets?.length > 1 ? [['Émulateur', () => choisirMoteurJeu(id), emulateurDe(j).nom]] : []),
     ...(moteurDe(j) ? [["Réglages d'image", () => reglagesImage(id), "Résolution, format et fluidité"]] : []),

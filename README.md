@@ -57,7 +57,7 @@ Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et X
 Une fois par jour, Borne regarde sur GitHub si PPSSPP, PCSX2, RPCS3, Azahar ou Vita3K a une nouvelle version, et le dit dans Réglages, Émulateurs. Elle n'installe rien. Ceux qui publient plusieurs fois par jour ne sont signalés qu'après un vrai retard.
 
 ## Profils
-Un jeu rangé dans un dossier quitte l'accueil : le dossier s'y ouvre dans une fenêtre. La bibliothèque montre toujours tous les jeux, classés par console, sans les dossiers.
+Un jeu n'est que dans un dossier à la fois. Modifier, Personnaliser change le nom, la couverture (ses jeux, un symbole ou une image), la couleur et l'ordre des jeux ; Modifier, Déplacer sur l'accueil change la place du dossier. Un jeu rangé dans un dossier quitte l'accueil : le dossier s'y ouvre dans une fenêtre. La bibliothèque montre toujours tous les jeux, classés par console, sans les dossiers.
 
 Chaque profil a sa page : temps de jeu, derniers jeux, favoris. Réglages, Profils : ouvrir Borne sur « Qui joue ? » ou sur le dernier profil.
 

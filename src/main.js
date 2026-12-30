@@ -623,7 +623,7 @@ function poignees() {
   sur('chercherJaquettes', chercherJaquettes);
   sur('imageJeu', imageJeu);
   sur('fondJeu', fondJeu);
-  sur('choisirPhoto', async chemin => { const r = await choisirFichierImage('Photo du profil', chemin); return r?.f ? enDonnees(r.f) : r; });
+  sur('choisirPhoto', async chemin => { const r = await choisirFichierImage('Choisir une image', chemin); return r?.f ? enDonnees(r.f) : r; });
   sur('choisirFond', choisirFond);
   sur('lirePhoto', url => { const f = fichierMontre(url); return f ? enDonnees(f) : null; });
   sur('devant', devant);
