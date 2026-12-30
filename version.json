@@ -1,11 +1,8 @@
 {
- "version": "0.19.0",
- "sha256": "30bf59dde68e1250b8be3974b0deb3f301c9ad572325fc77cc421bab195b9579",
+ "version": "0.19.1",
+ "sha256": "fea31f9a3673c88e8385dd6d11d71db70ed377335638e35a67d8f1c7818c44c7",
  "electron": "45.8.2",
  "notes": [
-  "Nouvelle interface, inspirée de la PS5 : boutons, fenêtres et dossiers",
-  "Volume avec une jauge",
-  "Réglages regroupés, commandes directement sur la ligne",
-  "Une page pour chaque profil et un nouvel écran Qui joue ?"
+  "Bibliothèque : les dossiers n'apparaissent plus parmi les catégories"
  ]
 }
