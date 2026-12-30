@@ -187,11 +187,10 @@ let recherche = '';
 function listeFiltree() {
   const p = profil();
   if (filtre === 'favoris') return jouables(p?.favoris || []);
-  if (filtre.startsWith('d:')) return jouables(p?.dossiers.find(d => 'd:' + d.id === filtre)?.jeux || []);
   if (filtre === 'cherche') { const n = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return etat.jeux.filter(j => n(j.titre).includes(n(recherche))); }
   return filtre === 'tous' ? etat.jeux : etat.jeux.filter(j => j.systeme === filtre);
 }
-const filtres = () => [['tous', 'Tous'], ['favoris', 'Favoris'], ...(filtre === 'cherche' ? [['cherche', `« ${recherche} »`]] : []), ...(profil()?.dossiers || []).map(d => ['d:' + d.id, d.nom]), ...etat.systemes.filter(s => etat.jeux.some(j => j.systeme === s.id)).map(s => [s.id, s.nom])];
+const filtres = () => [['tous', 'Tous'], ['favoris', 'Favoris'], ...(filtre === 'cherche' ? [['cherche', `« ${recherche} »`]] : []), ...etat.systemes.filter(s => etat.jeux.some(j => j.systeme === s.id)).map(s => [s.id, s.nom])];
 function biblio() {
   if (!etat.jeux.length) { decor(null); vue.innerHTML = vide('La bibliothèque est vide', 'Ajoute des ISO ou des cartouches, console par console.'); return; }
   if (!filtres().some(([f]) => f === filtre)) filtre = 'tous';
@@ -199,8 +198,8 @@ function biblio() {
   decor(l[0] || null);
   const vides = { favoris: 'Aucun favori pour le moment. Ouvre les options d\'un jeu pour en ajouter.', cherche: 'Aucun jeu ne porte ce nom.' };
   vue.innerHTML = `<div id="filtres">${filtres().map(([f, n]) => `<button data-a="filtre" data-f="${esc(f)}" data-cle="f:${esc(f)}" aria-pressed="${f === filtre}">${esc(n)}</button>`).join('')}</div>
-  <div class="tete"><h1>${l.length} jeu${l.length > 1 ? 'x' : ''}</h1><div class="boutons">${filtre.startsWith('d:') ? `<button class="btn" data-a="remplir" data-id="${esc(filtre.slice(2))}">Choisir les jeux</button><button class="btn" data-a="optionsDossier" data-id="${esc(filtre.slice(2))}">Modifier le dossier</button>` : '<button class="btn" data-a="ajouter">Ajouter des jeux</button>'}</div></div>
-  <div class="defile"><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}</span></button>`).join('')}</div>${l.length ? '' : `<p>${vides[filtre] || 'Ce dossier est vide.'}</p>`}</div>`;
+  <div class="tete"><h1>${l.length} jeu${l.length > 1 ? 'x' : ''}</h1><div class="boutons"><button class="btn" data-a="ajouter">Ajouter des jeux</button></div></div>
+  <div class="defile"><div class="grille">${l.map((j, i) => `<button class="jeu" data-a="lancer" data-id="${esc(j.id)}" data-cle="j:${esc(j.id)}" ${i ? '' : 'data-depart'}><span class="art">${art(j)}</span><span>${esc(j.titre)}</span></button>`).join('')}</div>${l.length ? '' : `<p>${vides[filtre] || 'Aucun jeu ici.'}</p>`}</div>`;
   $('#filtres [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
