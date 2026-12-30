@@ -311,7 +311,7 @@ body[data-vue=biblio] #decor .calque:not(.fixe)::after{background:hsl(var(--t) c
 .embleme{display:block;width:100%;height:100%;overflow:hidden}.embleme .avatar{width:100%;height:100%;border-radius:0}.embleme svg{width:100%;height:100%}
 .halo.teinte{background:linear-gradient(150deg,hsl(var(--d) 70% 48%),hsl(var(--d) 60% 22%));opacity:.6}
 .entete-fen .signe.couverture{overflow:hidden}.entete-fen .signe.couverture>*,.entete-fen .signe.couverture svg{width:100%;height:100%;object-fit:cover}
-.picto.couverture{overflow:hidden;border-radius:22%}.picto.couverture>*,.picto.couverture svg{width:100%;height:100%;object-fit:cover}
+.picto.couverture{width:44px;height:44px;overflow:hidden;border-radius:22%}.picto.couverture>*,.picto.couverture svg{width:100%;height:100%;object-fit:cover}
 #d-vue{display:block;width:clamp(120px,22vh,210px);height:clamp(120px,22vh,210px);border-radius:20%;overflow:hidden;box-shadow:0 14px 40px hsl(0 0% 0%/.35)}#d-vue>*{width:100%;height:100%;object-fit:cover}#d-vue .avatar{width:100%;height:100%}
 .editeur .segments{width:fit-content}#d-symboles:not([hidden]){margin-top:14px}#d-symboles[hidden]{display:none}
 #d-couleurs{display:flex;flex-wrap:wrap}#d-couleurs button{width:44px}#d-couleurs .auto{background:conic-gradient(hsl(8 62% 50%),hsl(48 62% 50%),hsl(150 62% 45%),hsl(214 62% 50%),hsl(300 62% 50%),hsl(8 62% 50%))}
