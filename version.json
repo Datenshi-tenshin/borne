@@ -1,8 +1,8 @@
 {
- "version": "0.22.1",
- "sha256": "d508dfad5292e19ca57f22bf531c773488858e7dddc7356184807baf0fc647a0",
+ "version": "0.22.2",
+ "sha256": "df836fe6f526e0371f5f3bb0f6aca55d14b382618bce43c010ec7e9cd7c7ad25",
  "electron": "45.8.2",
  "notes": [
-  "PS3 : Borne garde les réglages officiels de RPCS3 pour chaque jeu"
+  "PS3 : la manette répond même si RPCS3 l'avait enregistrée comme un accessoire"
  ]
 }
