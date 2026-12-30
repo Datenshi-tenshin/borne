@@ -73,8 +73,10 @@ function ps3(exe, serie, r, sortie, conseilles = [], leger = false) {
     if (r.filtrage) v['Anisotropic Filter Override'] = r.filtrage;
     if (r.format) v['Aspect ratio'] = r.format;
     if (r.fluidite) v['Frame limit'] = r.fluidite;
-    // Un fil de plus pour l'image prend la place des autres sur un processeur à 4 cœurs : mesuré sur GTA IV.
-    if (leger) v['Multithreaded RSX'] = 'false';
+    // Un fil de plus pour l'image prend la place des autres sur un processeur à 4 cœurs : mesuré sur l'intro de GTA IV.
+    // Un réglage du jeu fait par la personne reste tel quel, et sans rien à changer RPCS3 démarre sans fichier de Borne.
+    if (leger && serie && !sien && /^  Multithreaded RSX: true\s*$/m.test(source)) v['Multithreaded RSX'] = 'false';
+    if (!Object.keys(v).length) return [];
     const f = path.join(sortie, 'rpcs3-borne.yml');
     fs.writeFileSync(f, modifier(source, 'Video', v, true));
     return ['--config', f];

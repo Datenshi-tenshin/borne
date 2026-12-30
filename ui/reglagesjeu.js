@@ -31,13 +31,13 @@ const ReglagesJeu = (() => {
   const valides = (moteur, r) => Object.fromEntries(Object.entries(CHOIX[moteur] || {}).filter(([k, [, l]]) => l.some(([v]) => v === r?.[k])).map(([k]) => [k, r[k]]));
   // Image plus fine sans perte de vitesse, mesurée avec une bonne carte graphique. Un choix fait pour un jeu passe avant.
   const CONSEILS = { rpcs3: { resolution: '200', filtrage: '16' }, pcsx2: { resolution: '4', filtrage: '16' } };
-  // Petite configuration : l'image PS3 d'origine, et jamais les réglages conseillés, faits pour une bonne carte graphique.
+  // « Petit PC » choisi : l'image PS3 d'origine, sans les réglages conseillés, faits pour une bonne carte graphique.
   const LEGERS = { rpcs3: { resolution: '100', filtrage: '0' } };
-  const base = (moteur, conseils, leger) => (leger ? LEGERS : conseils ? CONSEILS : {})[moteur] || {};
-  // « auto » : jusqu'à 8 fils d'exécution (4 cœurs), le processeur limite les jeux PS3.
+  const base = (moteur, conseils, petitPC) => (petitPC ? LEGERS : conseils ? CONSEILS : {})[moteur] || {};
+  // Petit processeur, reconnu ou choisi : jusqu'à 8 fils d'exécution (4 cœurs), c'est lui qui limite les jeux PS3, pas l'image.
   const petit = (mode, fils) => mode === 'petit' || (mode !== 'normal' && fils <= 8);
-  const pour = (moteur, r, conseils, leger) => {
-    const c = base(moteur, conseils, leger), seuls = Object.keys(c).filter(k => !(r && k in r));
+  const pour = (moteur, r, conseils, petitPC) => {
+    const c = base(moteur, conseils, petitPC), seuls = Object.keys(c).filter(k => !(r && k in r));
     return { ...c, ...r, ...(seuls.length && { conseilles: seuls }) };
   };
   return { CHOIX, CONSEILS, valides, pour, base, petit };
