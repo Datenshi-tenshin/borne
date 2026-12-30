@@ -252,7 +252,7 @@ const RUBRIQUES = {
     + groupe('Fenêtre', interrupteur('pleinEcran', 'Plein écran', 'Touche F11 au clavier', etat.pleinEcran))],
   son: ['Son', ICONES.son, () => groupe(`Volume du ${PC}`, rang('Volume général', 'Jeux, menus et autres programmes', reglette('volume', ICONES.son, 'Volume')))
     + groupe('Borne', interrupteur('sons', 'Sons des menus', 'Déplacements, validation et notifications', profil()?.sons !== false) + segments('musique', "Musique d'accueil", "S'arrête en jeu et sur le web", MUSIQUES.map(([v, n]) => [String(v), n]), String(niveauMusique())))],
-  manette: ['Manette', ICONES.manette, () => groupe('Lumière et vibrations', rang('Luminosité', 'Barre lumineuse des manettes PlayStation', reglette('luminosite', ICONES.lumiere, 'Luminosité')) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)) + '<p id="l-note"></p>'
+  manette: ['Manette', ICONES.manette, () => groupe('Connexion', option('bluetooth', 'Connecter une manette en Bluetooth', `Ouvre les réglages Bluetooth de ${SYSTEME}`)) + groupe('Lumière et vibrations', rang('Luminosité', 'Barre lumineuse des manettes PlayStation', reglette('luminosite', ICONES.lumiere, 'Luminosité')) + interrupteur('vibrations', 'Vibrations', 'Jeux PS3 et RetroArch, au prochain lancement du jeu', profil()?.vibrations !== false)) + '<p id="l-note"></p>'
     + groupe('Vérification', option('testerManette', 'Tester la manette', 'Boutons, sticks et dérive au repos', charge ? texteBatterie(charge) : ''))],
   captures: ['Captures et navigateur', ICONES.photo, () => groupe('Captures', option('captures', "Captures d'écran", 'Images prises depuis le menu pause') + (etat.capturesPermises === false ? option('permission', 'Autoriser les captures', "macOS demande ton accord pour photographier l'écran") : ''))
     + groupe('Navigateur', option('effacer', 'Effacer les données', 'Cookies, connexions et cache'))],
@@ -1061,6 +1061,22 @@ const manettePrincipale = () => { const l = [...(navigator.getGamepads?.() || []
 
 /* ---------- Versions des émulateurs ---------- */
 let versionsMoteurs = {};
+// L'association se fait dans les réglages du système ; Borne dit quels boutons tenir et ouvre la bonne page.
+function connecterManette() {
+  const l = [['PS4', 'Tiens Share et PS, jusqu\'à ce que la barre clignote vite.'], ['PS5', 'Tiens Create et PS, jusqu\'à ce que la barre clignote vite.'], ['Xbox', 'Allume-la, puis tiens le petit bouton rond du dessus.'], ['Switch Pro', 'Tiens le petit bouton rond du dessus.']];
+  const e = ouvrir(`<div class="panneau boite associer"><h1>Connecter une manette</h1><p>1. Manette éteinte, mets-la en recherche :</p><dl class="faits">${l.map(([n, t]) => `<div><dt>${n}</dt><dd>${t}</dd></div>`).join('')}</dl>
+  <p>2. ${borne.mac ? 'Dans les réglages Bluetooth, choisis la manette, puis « Se connecter ».' : 'Dans Windows, choisis « Ajouter un appareil », « Bluetooth », puis la manette. Une manette PlayStation s\'appelle « Wireless Controller ».'} Il faut la souris ou le clavier pour cette étape.</p>
+  <div class="boutons"><button class="btn fort" data-ok data-depart>${ICONES.bluetooth}Ouvrir le Bluetooth</button><button class="btn" data-non>Fermer</button></div></div>`, { fin: () => removeEventListener('gamepadconnected', arrivee) });
+  // Le navigateur l'annonce au premier bouton appuyé sur la nouvelle manette, Borne au premier plan.
+  const arrivee = () => { if (pile.at(-1) === e) fermer(); avis('Manette connectée', 'Elle est prête à jouer.', ICONES.manette); };
+  addEventListener('gamepadconnected', arrivee);
+  e.addEventListener('click', async ev => {
+    if (ev.target.closest('[data-non]')) return fermer();
+    if (!ev.target.closest('[data-ok]')) return;
+    const r = await borne.bluetooth().catch(() => ({ erreur: true }));
+    if (!siDemo(r) && r?.erreur) avis(`Les réglages de ${SYSTEME} ne se sont pas ouverts`, `Ouvre-les à la main, rubrique Bluetooth.`, ICONES.alerte);
+  });
+}
 async function chercherVersions() {
   versionsMoteurs = await borne.versions().catch(() => ({})) || {};
   const l = Object.entries(versionsMoteurs).filter(([id, v]) => v.nouvelle && D.versionsVues?.[id] !== v.nouvelle);
@@ -1221,7 +1237,7 @@ const ACTIONS = {
   analyser: async () => majEtat(await borne.analyser(), 'Bibliothèque à jour'),
   retirer: async b => majEtat(await borne.retirerSource(b.dataset.id), 'Emplacement retiré, les fichiers sont intacts'),
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
-  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
+  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },

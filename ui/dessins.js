@@ -23,6 +23,7 @@ const ICONES = {
   puce: trait('<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 2v4M14 2v4M10 18v4M14 18v4M2 10h4M2 14h4M18 10h4M18 14h4"/>'),
   maj: trait('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   dossier: trait('<path d="M3 6h6l2 3h10v10H3z"/>'),
+  bluetooth: trait('<path d="m7 7 10 10-5 4V3l5 4L7 17"/>'),
   moins: trait('<path d="M5 12h14"/>'),
   crayon: trait('<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/>'),
   horloge: trait('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>'),

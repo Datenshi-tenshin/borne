@@ -51,6 +51,8 @@ Sans jeu lancé par Borne, le bouton PS affiche le menu par-dessus n'importe que
 Vibrations : Réglages, Manette. Coupe celles de RPCS3 et de RetroArch au prochain lancement du jeu.
 Luminosité : Réglages, Manette. Fonctionne avec la DualShock 4 (USB et Bluetooth) et la DualSense en USB. Dans les jeux PS3, le réglage passe par le profil « Borne » de RPCS3.
 
+Connexion : Réglages, Manette, « Connecter une manette en Bluetooth » rappelle les boutons à tenir et ouvre les réglages Bluetooth de Windows ou de macOS.
+
 Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et Xbox sans fil). En Bluetooth, elle s'affiche quand la manette l'envoie. Réglages, Manette, « Tester la manette » : boutons, sticks et dérive au repos.
 
 ## Émulateurs à jour

@@ -316,3 +316,4 @@ body[data-vue=biblio] #decor .calque:not(.fixe)::after{background:hsl(var(--t) c
 .editeur .segments{width:fit-content}#d-symboles:not([hidden]){margin-top:14px}#d-symboles[hidden]{display:none}
 #d-couleurs{display:flex;flex-wrap:wrap}#d-couleurs button{width:44px}#d-couleurs .auto{background:conic-gradient(hsl(8 62% 50%),hsl(48 62% 50%),hsl(150 62% 45%),hsl(214 62% 50%),hsl(300 62% 50%),hsl(8 62% 50%))}
 .recadrage.carre canvas{border-radius:20%}
+.associer{width:min(720px,calc(100% - 32px))}.associer .faits{display:grid;gap:8px;margin:0 0 18px}.associer .faits>div{display:grid;grid-template-columns:7.5em 1fr;gap:14px;align-items:baseline;padding:12px 18px;border-radius:16px;background:hsl(0 0% 100%/.07)}.associer .faits :is(dt,dd){margin:0}.associer dt{font-weight:600;color:var(--encre)}

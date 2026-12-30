@@ -685,6 +685,10 @@ function poignees() {
   sur('volume', async v => await volume(v) || (['plus', 'moins', 'muet'].includes(v) ? F.volume(v) : null));
   sur('captures', captures);
   sur('enregistrerCapture', enregistrerCapture);
+  sur('bluetooth', async () => {
+    if (!MAC && process.platform !== 'win32') return { erreur: true };
+    try { await shell.openExternal(MAC ? 'x-apple.systempreferences:com.apple.BluetoothSettings' : 'ms-settings:bluetooth'); return {}; } catch { return { erreur: true }; }
+  });
   sur('ouvrirCaptures', () => { const d = capturesDe(profil); fs.mkdirSync(d, { recursive: true }); return shell.openPath(d); });
   // Hors du menu pause, Borne n'a plus besoin de rester au-dessus de tout (Explorateur, fenêtres de choix).
   sur('auDessus', v => auDessus(!!v && enPause));
