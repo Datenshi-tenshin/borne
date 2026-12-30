@@ -51,6 +51,14 @@ function adapter(profil, type) {
   return profil.slice(0, debut) + bloc + profil.slice(fin);
 }
 
+// À partir de 0xA000 (pistolets, tablette...), RPCS3 crée un accessoire à la place de la manette, que les jeux ignorent.
+// Dans le profil général, c'est une erreur ; dans le profil d'un jeu, un choix à garder.
+function ordinaire(profil) {
+  const m = profil.match(/^Player 1 Input:.*\r?\n(?:(?:[ \t].*)?(?:\r?\n|$))*/m), bloc = m?.[0];
+  if (!(Number(bloc?.match(/^\s+Device Class Type: (\w+)/m)?.[1]) >= 0xa000)) return profil;
+  return profil.slice(0, m.index) + bloc.replace(/^(\s+(?:Device Class Type|Vendor ID|Product ID): )\w+/gm, '$10') + profil.slice(m.index + bloc.length);
+}
+
 function profilManette(exe, serie, reglages = {}) {
   const dossier = donnees.rpcs3(exe);
   const portable = path.join(dossier, 'portable');
@@ -61,7 +69,9 @@ function profilManette(exe, serie, reglages = {}) {
     const actifs = lire('active_input_configurations.yml') || '';
     const actif = cle => actifs.match(new RegExp(`^\\s+"?${cle}"?:\\s*"?(.+?)"?\\s*$`, 'm'))?.[1];
     // Même ordre que RPCS3 : réglage propre au jeu, profil actif, profil par défaut.
-    const source = (serie && lire(`${serie}/Default.yml`)) || lire(`global/${(serie && actif(serie)) || actif('global') || 'Default'}.yml`) || lire('global/Default.yml');
+    const propre = serie && (lire(`${serie}/Default.yml`) || (actif(serie) && lire(`global/${actif(serie)}.yml`)));
+    const general = propre ? null : lire(`global/${actif('global') || 'Default'}.yml`) || lire('global/Default.yml');
+    const source = propre || (general && ordinaire(general));
     if (!source) { if (!vide && fs.existsSync(racine)) vide = racine; continue; }
     fs.writeFileSync(path.join(racine, 'global', 'Borne.yml'), regler(adapter(source, reglages.type).replace(/^(\s*PS Button:).*$/gm, '$1 ""'), reglages));
     return 'Borne';

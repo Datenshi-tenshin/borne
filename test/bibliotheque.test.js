@@ -61,6 +61,19 @@ test('RPCS3 : profil de manette copié sans le bouton PS', () => {
   assert.equal(profilManette(path.join(arbre({ x: '' }), 'rpcs3.exe')), null);
 });
 
+test('RPCS3 : une manette déclarée comme accessoire redevient ordinaire, sauf dans le profil du jeu', () => {
+  const { profilManette } = require('../src/rpcs3');
+  const bloc = (n, t, v, p) => `Player ${n} Input:\n  Handler: DualShock 4\n  Config:\n    Cross: Cross\n    Device Class Type: ${t}\n    Vendor ID: ${v}\n    Product ID: ${p}\n  Buddy Device: ""\n`;
+  for (const nl of ['\n', '\r\n']) {
+    const x = s => s.replaceAll('\n', nl), faux = x(bloc(1, 40961, 4794, 1184) + bloc(2, 40961, 4794, 1184)), guitare = x(bloc(1, 1, 4794, 256));
+    const d = arbre({ 'rpcs3.exe': '', 'config/input_configs/global/Default.yml': faux, 'config/input_configs/BLES00001/Default.yml': faux });
+    const lancer = serie => { profilManette(path.join(d, 'rpcs3.exe'), serie, { type: 'dualshock4' }); return fs.readFileSync(path.join(d, 'config/input_configs/global/Borne.yml'), 'utf8'); };
+    assert.equal(lancer('BLES00599'), x(bloc(1, 0, 0, 0) + bloc(2, 40961, 4794, 1184)));
+    assert.equal(lancer('BLES00001'), faux);
+    fs.writeFileSync(path.join(d, 'config/input_configs/global/Default.yml'), guitare); assert.equal(lancer(), guitare);
+  }
+});
+
 test('trophées RPCS3 : rang, état et nom', () => {
   const { trophees } = require('../src/trophees');
   const T = [[0, 1, 0], [1, 2, 1], [2, 4, 1]], b = Buffer.alloc(112 + T.length * (96 + 112));
