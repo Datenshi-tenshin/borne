@@ -93,7 +93,8 @@ function analyser() {
   }
   jeux.forEach(habiller);
   choisirMoteurs();
-  return { jeux, systemes, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
+  const perdus = Object.keys(config.moteurs).filter(id => B.APPS[id] && !fs.existsSync(config.moteurs[id]));
+  return { jeux, systemes, perdus, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
 }
 
 // Un jeu DS s'ouvre avec le cœur où se trouve sa partie, et un émulateur peut être choisi à la main pour chaque jeu.
@@ -696,7 +697,7 @@ function poignees() {
     if (r.canceled) return null;
     config.moteurs[id] = (/\.app$/i.test(r.filePaths[0]) && B.programmeDe(r.filePaths[0], B.APPS[id].unix)) || r.filePaths[0];
     ecrire(CONFIG, config);
-    return analyser();
+    return { ...await analyser(), sansCoeur: id === 'retroarch' && B.sansCoeur(config.moteurs[id]) };
   });
   sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); pleinEcran(!!v); });
   sur('effacerNavigation', async () => {

@@ -200,3 +200,11 @@ test('3DS : un jeu en clair annoncé chiffré est reconnu, un jeu vraiment chiff
   assert.deepEqual(fs.readFileSync(faux), avant);
   fs.rmSync(d, { recursive: true, force: true });
 });
+
+test('RetroArch : une copie sans cœurs ne cache pas celle qui les a', () => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), B = require('../src/bibliotheque');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'borne-')), vide = path.join(d, 'a', 'retroarch.exe'), bon = path.join(d, 'b', 'retroarch.exe');
+  const ext = { win32: 'dll', darwin: 'dylib' }[process.platform] || 'so', coeur = path.join(d, 'b', 'cores', `borneessai_libretro.${ext}`);
+  fs.mkdirSync(path.dirname(coeur), { recursive: true }); fs.writeFileSync(coeur, '');
+  assert.deepEqual(B.coeurDans([vide, bon], 'borneessai'), { exe: bon, coeur }); assert.equal(B.coeurDans([vide], 'borneessai'), null); assert.equal(B.coeurDans([], 'borneessai'), null);
+});

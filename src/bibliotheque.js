@@ -161,6 +161,20 @@ function trouverApp(id, { dossierMoteurs, choix = {} }) {
   return null;
 }
 
+// Tous les RetroArch du PC, dans l'ordre de préférence : une copie sans cœurs ne doit pas cacher celle qui les a.
+function trouverRetroarchs(options) {
+  const premier = trouverApp('retroarch', options), app = APPS.retroarch;
+  if (!premier || process.platform !== 'win32') return premier ? [premier] : [];
+  const l = [premier, trouverDans(options.dossierMoteurs, app.exe, 3), ...app.chemins.map(c => trouverDans(c.replace(/%([^%]+)%/g, (_, v) => process.env[v] || '?'), app.exe, 0))].filter(Boolean);
+  return l.filter((x, i) => l.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i);
+}
+// Le premier RetroArch qui possède ce cœur, avec son propre programme : ses sauvegardes sont à côté de lui.
+function coeurDans(retroarchs, nom) {
+  for (const exe of retroarchs) { const coeur = trouverCoeur(nom, exe); if (coeur) return { exe, coeur }; }
+  return null;
+}
+const sansCoeur = retroarch => !SYSTEMES.some(s => s.moteurs.some(m => m.startsWith('core:') && trouverCoeur(m.slice(5), retroarch)));
+
 function trouverCoeur(nom, retroarch) {
   const dossiers = [path.join(path.dirname(retroarch), 'cores')];
   if (process.platform === 'win32') dossiers.push(path.join(process.env.APPDATA || '', 'RetroArch', 'cores'));
@@ -173,6 +187,7 @@ function trouverCoeur(nom, retroarch) {
 function etatMoteurs(options) {
   const apps = {};
   const app = id => (id in apps ? apps[id] : (apps[id] = trouverApp(id, options)));
+  const retroarchs = trouverRetroarchs(options);
   return SYSTEMES.map(s => {
     // Le premier sert d'office ; les autres peuvent être choisis pour un jeu.
     const prets = [];
@@ -181,9 +196,9 @@ function etatMoteurs(options) {
       let pret = null;
       if (type === 'systeme') pret = { type, nom: MAC ? 'macOS' : 'Windows' };
       else if (type === 'app' && app(nom)) pret = { type, id: nom, nom: APPS[nom].nom, exe: app(nom) };
-      else if (type === 'core' && app('retroarch')) {
-        const coeur = trouverCoeur(nom, app('retroarch'));
-        if (coeur) pret = { type, id: 'retroarch', nom: `RetroArch, cœur ${nom}`, exe: app('retroarch'), coeur };
+      else if (type === 'core') {
+        const c = coeurDans(retroarchs, nom);
+        if (c) pret = { type, id: 'retroarch', nom: `RetroArch, cœur ${nom}`, ...c };
       }
       if (pret) prets.push({ ...pret, cle: m });
     }
@@ -218,4 +233,4 @@ function commande(moteur, jeu, configRetroarch) {
   return [moteur.exe, [...(MAC && APPS[moteur.id].argsMac || []), ...APPS[moteur.id].args].map(a => a.replace('{jeu}', () => jeu).replace('{nom}', () => path.basename(jeu)))];
 }
 
-module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe, moteurPour };
+module.exports = { SYSTEMES, APPS, scanner, etatMoteurs, commande, titre, programmeDe, moteurPour, coeurDans, sansCoeur };
