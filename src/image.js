@@ -57,7 +57,7 @@ function officiels(dossiers, serie) {
   } catch { /* pas de liste, ou jeu absent */ }
   return '';
 }
-function ps3(exe, serie, r, sortie, conseilles = []) {
+function ps3(exe, serie, r, sortie, conseilles = [], leger = false) {
   const ici = donnees.rpcs3(exe), portable = path.join(ici, 'portable');
   const base = fs.existsSync(portable) ? portable : ici;
   const dossiers = [path.join(base, 'config'), base];
@@ -73,6 +73,8 @@ function ps3(exe, serie, r, sortie, conseilles = []) {
     if (r.filtrage) v['Anisotropic Filter Override'] = r.filtrage;
     if (r.format) v['Aspect ratio'] = r.format;
     if (r.fluidite) v['Frame limit'] = r.fluidite;
+    // Un fil de plus pour l'image prend la place des autres sur un processeur à 4 cœurs : mesuré sur GTA IV.
+    if (leger) v['Multithreaded RSX'] = 'false';
     const f = path.join(sortie, 'rpcs3-borne.yml');
     fs.writeFileSync(f, modifier(source, 'Video', v, true));
     return ['--config', f];
@@ -169,12 +171,12 @@ function n3ds(exe, titre, r, sortie) {
 }
 const retroarch = r => (r.format ? `aspect_ratio_index = "${r.format}"\n` : '') + (r.fluidite ? `video_vsync = "${r.fluidite}"\n` : '');
 
-function appliquer(moteur, jeu, reglages, sortie, documents) {
+function appliquer(moteur, jeu, reglages, sortie, documents, leger) {
   rendre(sortie);
   const r = valides(moteur.id, reglages), vide = !Object.keys(r).length;
   if (moteur.id === 'azahar') { n3ds(moteur.exe, jeu.idTitre, r, sortie); return []; }
   if (moteur.id === 'ppsspp') { ppsspp.appliquer(moteur.exe, jeu.id, r, sortie, documents); return []; }
   if (moteur.id === 'pcsx2') return ps2(moteur.exe, jeu, r, sortie, documents);
-  return moteur.id === 'rpcs3' && !vide ? ps3(moteur.exe, jeu.serie, r, sortie, reglages.conseilles) : [];
+  return moteur.id === 'rpcs3' && (!vide || leger) ? ps3(moteur.exe, jeu.serie, r, sortie, reglages?.conseilles, leger) : [];
 }
 module.exports = { accepteReglages, appliquer, rendre, modifier, fusionner, retroarch: r => retroarch(valides('retroarch', r)) };

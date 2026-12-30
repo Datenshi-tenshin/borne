@@ -113,3 +113,17 @@ test('PS3 : les réglages officiels du jeu sont gardés quand Borne ajoute les s
   assert.match(lancer('BLES01178'), /Read Color Buffers: false/);
   mettre(path.join(c, 'GuiConfigs', 'config_database.dat'), 'abîmé'); assert.match(lancer('BLES00002'), /Scale: 200/);
 });
+
+test('petite configuration : la vitesse passe avant les réglages conseillés, pas avant un choix fait pour le jeu', () => {
+  const J = require('../ui/reglagesjeu'), d = tmp(), exe = path.join(d, 'rpcs3.exe');
+  assert.deepEqual([['auto', 8], ['auto', 12], ['petit', 20], ['normal', 4], [undefined, 4]].map(a => J.petit(...a)), [true, false, true, false, true]);
+  for (const [m, r] of Object.entries({ rpcs3: J.pour('rpcs3', {}, true, true) })) assert.equal(Object.keys(J.valides(m, r)).length, 2);
+  assert.deepEqual(J.pour('pcsx2', { resolution: '2' }, true, true), { resolution: '2' });
+  fs.mkdirSync(path.join(d, 'config', 'custom_configs'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'config', 'custom_configs', 'config_BLUS30127.yml'), 'Video:\n  Multithreaded RSX: true\n  Resolution Scale: 150\n  Anisotropic Filter Override: 16\n');
+  const lancer = (r, leger) => { const a = I.appliquer({ id: 'rpcs3', exe }, { serie: 'BLUS30127' }, r, d, d, leger); return a.length ? fs.readFileSync(a[1], 'utf8') : null; };
+  assert.equal(lancer(J.pour('rpcs3', {}, true, true), true), 'Video:\n  Multithreaded RSX: false\n  Resolution Scale: 100\n  Anisotropic Filter Override: 0\n');
+  assert.match(lancer(J.pour('rpcs3', { resolution: '150' }, true, true), true), /RSX: false\n  Resolution Scale: 150/);
+  assert.equal(lancer(J.pour('rpcs3', { resolution: 'emulateur', filtrage: 'emulateur' }, false, true), true), 'Video:\n  Multithreaded RSX: false\n  Resolution Scale: 150\n  Anisotropic Filter Override: 16\n');
+  assert.equal(lancer(J.pour('rpcs3', {}, false, false), false), null);
+});

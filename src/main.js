@@ -22,6 +22,7 @@ const vita = require('./vita');
 const versions = require('./versions');
 const { volume } = require('./volume');
 const os = require('node:os');
+const { petit } = require('../ui/reglagesjeu');
 
 const MAC = process.platform === 'darwin';
 
@@ -84,6 +85,9 @@ function preparer() {
   fs.writeFileSync(path.join(RACINE, 'retroarch-borne.cfg'), RETROARCH_CFG);
 }
 
+// Propre à ce PC, et non au profil : la même personne peut jouer sur une machine puissante et sur une petite.
+const performances = () => { const performances = config.performances || 'auto'; return { performances, leger: petit(performances, os.cpus().length) }; };
+
 function analyser() {
   systemes = B.etatMoteurs({ dossierMoteurs: MOTEURS, choix: config.moteurs });
   jeux = B.scanner([{ chemin: JEUX }, ...config.sources], CACHE, systemes.find(s => s.id === 'psvita').pret?.exe);
@@ -94,7 +98,7 @@ function analyser() {
   jeux.forEach(habiller);
   choisirMoteurs();
   const perdus = Object.keys(config.moteurs).filter(id => B.APPS[id] && !fs.existsSync(config.moteurs[id]));
-  return { jeux, systemes, perdus, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran };
+  return { jeux, systemes, perdus, dossierJeux: JEUX, sources: config.sources, pleinEcran: config.pleinEcran, ...performances() };
 }
 
 // Un jeu DS s'ouvre avec le cœur où se trouve sa partie, et un émulateur peut être choisi à la main pour chaque jeu.
@@ -343,7 +347,7 @@ async function lancer(id, manette = {}) {
   }
   try {
     if (moteur.id === 'azahar' && !jeu.idTitre) jeu.idTitre = idTitre(jeu.id);
-    args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents')));
+    args.unshift(...image.appliquer(moteur, jeu, manette.image, RACINE, app.getPath('documents'), performances().leger));
   } catch { /* le jeu démarre avec les réglages de l'émulateur */ }
   if (moteur.id === 'vita3k') try { args.unshift(...vita.reglages(exe, RACINE)); } catch { /* il démarre alors dans une fenêtre */ }
   // RetroArch enregistre dans Documents : la question de macOS arrive ici, devant Borne, et non par-dessus le jeu.
@@ -700,6 +704,7 @@ function poignees() {
     ecrire(CONFIG, config);
     return { ...await analyser(), sansCoeur: id === 'retroarch' && B.sansCoeur(config.moteurs[id]) };
   });
+  sur('performances', v => { config.performances = ['petit', 'normal'].includes(v) ? v : 'auto'; ecrire(CONFIG, config); return performances(); });
   sur('pleinEcran', v => { config.pleinEcran = !!v; ecrire(CONFIG, config); pleinEcran(!!v); });
   sur('effacerNavigation', async () => {
     const s = session.fromPartition(partitionDe(profil));

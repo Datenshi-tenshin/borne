@@ -249,7 +249,8 @@ const RUBRIQUES = {
   emulateurs: ['Émulateurs', ICONES.puce, () => groupe('Prêts à jouer', etat.systemes.filter(x => x.pret).map(ligneMoteur).join('')) + `<section class="groupe"><h3>Comment installer</h3><div class="cases">${Object.entries(GUIDES).map(([id, [nom, consoles]]) => `<button data-a="guide" data-id="${id}" data-cle="g:${id}"><b>${nom}</b><small>${consoles}</small><em class="${estInstalle(id) ? 'ok' : ''}">${estInstalle(id) ? 'Installé' : "Voir les étapes"}</em></button>`).join('')}</div></section>`
     + groupe('Autres consoles', etat.systemes.filter(x => !x.pret).map(ligneMoteur).join(''))],
   ecran: ['Écran et affichage', ICONES.ecran, () => groupe('Apparence', segments('theme', 'Couleur du thème', THEMES[profil()?.theme]?.[0] || 'Automatique', [['', 'Automatique', '<i class="rond auto"></i>'], ...Object.entries(THEMES).map(([k, [n, t]]) => [k, n, `<i class="rond" style="background:${k === 'noir' ? '#14161b' : `hsl(${t} 80% 62%)`}"></i>`])], profil()?.theme || '') + option('fond', "Fond d'écran", 'En dehors des jeux : animé, image ou vidéo', nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()))
-    + groupe('Image des jeux', interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils))
+    + groupe('Image des jeux', segments('performances', 'Performances', etat.leger ? `Allégées : la vitesse passe avant l'image, pour tous les profils de ce ${PC}` : `Normales, pour tous les profils de ce ${PC}`, [['auto', 'Automatique'], ['petit', `Petit ${PC}`], ['normal', 'Normal']], etat.performances || 'auto')
+      + (etat.leger ? '' : interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils)))
     + groupe('Fenêtre', interrupteur('pleinEcran', 'Plein écran', 'Touche F11 au clavier', etat.pleinEcran))],
   son: ['Son', ICONES.son, () => groupe(`Volume du ${PC}`, rang('Volume général', 'Jeux, menus et autres programmes', reglette('volume', ICONES.son, 'Volume')))
     + groupe('Borne', interrupteur('sons', 'Sons des menus', 'Déplacements, validation et notifications', profil()?.sons !== false) + segments('musique', "Musique d'accueil", "S'arrête en jeu et sur le web", MUSIQUES.map(([v, n]) => [String(v), n]), String(niveauMusique())))],
@@ -610,7 +611,7 @@ function choisirMoteurJeu(id) {
   ]);
 }
 function reglagesImage(id) {
-  const j = jeu(id), c = ReglagesJeu.CHOIX[moteurDe(j)], tous = profil().image ||= {}, r = tous[id] || {}, conseil = profil().conseils ? ReglagesJeu.CONSEILS[moteurDe(j)] || {} : {};
+  const j = jeu(id), c = ReglagesJeu.CHOIX[moteurDe(j)], tous = profil().image ||= {}, r = tous[id] || {}, conseil = ReglagesJeu.base(moteurDe(j), profil().conseils, etat.leger);
   const nomDe = (k, v) => c[k][1].find(([x]) => x === v)?.[1];
   menu("Réglages d'image", `${j.titre}. Appliqués au prochain lancement.`, [
     ...Object.entries(c).map(([k, [nom, l]]) => [nom, () => menu(nom, j.titre, [...(conseil[k] ? [[undefined, `Conseillé : ${nomDe(k, conseil[k])}`], ['emulateur', "Réglage de l'émulateur"]] : [[undefined, "Réglage de l'émulateur"]]), ...l].map(([v, n]) => [n, () => {
@@ -840,7 +841,7 @@ async function lancer(id, normal = false) {
   const j = jeu(id);
   enJeu = id; joueur = D.actif;
   bruit('lance'); rythme();
-  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, type: typeManette(), image: ReglagesJeu.pour(moteurDe(jeu(id)), profil().image?.[id], profil().conseils) }).catch(e => ({ erreur: e.message }));
+  const r = await borne.lancer(id, { normal, luminosite: profil().luminosite, vibrations: profil().vibrations, type: typeManette(), image: ReglagesJeu.pour(moteurDe(jeu(id)), profil().image?.[id], profil().conseils, etat.leger) }).catch(e => ({ erreur: e.message }));
   if (!r.ok) {
     enJeu = null; rythme();
     if (r.moteurManquant) return moteur(r.moteurManquant);
@@ -1321,6 +1322,7 @@ const ACTIONS = {
   retirer: async b => majEtat(await borne.retirerSource(b.dataset.id), 'Emplacement retiré, les fichiers sont intacts'),
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
   luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), manettes: () => configurerManettes(), guide: b => guide(b.dataset.id), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
+  performances: async b => { Object.assign(etat, await borne.performances(b.dataset.v)); dessiner(true); },
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },
