@@ -1,9 +1,8 @@
 {
- "version": "0.22.0",
- "sha256": "9329c3ff896dc9e5c13e3b7a02541dfa66d8c6dab6fb5cedaae88970978a3f1c",
+ "version": "0.22.1",
+ "sha256": "d508dfad5292e19ca57f22bf531c773488858e7dddc7356184807baf0fc647a0",
  "electron": "45.8.2",
  "notes": [
-  "Réglages, Émulateurs : une case par émulateur, avec les étapes pour l'installer",
-  "Borne trouve les cœurs même s'il y a plusieurs RetroArch"
+  "PS3 : Borne garde les réglages officiels de RPCS3 pour chaque jeu"
  ]
 }
