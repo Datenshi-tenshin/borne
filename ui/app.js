@@ -1069,15 +1069,15 @@ function typeManette(id = manettePrincipale()?.id || '') {
 }
 const NOMS_MANETTES = { dualsense: 'manette PS5 (DualSense)', dualshock4: 'manette PS4 (DualShock 4)', xinput: 'manette Xbox' };
 const OU_REGLER = {
-  rpcs3: 'En haut de la fenêtre, clique sur « Pads ».', pcsx2: 'Menu Paramètres, puis Manettes. Le bouton « Mappage automatique » règle tout.', azahar: 'Menu Émulation, Configurer, puis Contrôles.',
-  ppsspp: 'Paramètres, Commandes, puis Réglage des touches.', vita3k: 'Menu Commandes, puis Manettes.', eden: 'Menu Émulation, Configurer, puis Commandes. Choisis ta manette comme périphérique du joueur 1.',
+  rpcs3: 'En haut de la fenêtre, clique sur « Pads ».', pcsx2: 'Menu Paramètres, Manettes, puis « Port de manette 1 ». Le bouton « Association automatique » règle tout.', azahar: 'Menu Émulation, Configurer, puis Contrôles.',
+  ppsspp: 'Paramètres, Commandes, puis « Réassignation des touches ».', vita3k: 'Menu Paramètres, puis Commandes.', eden: 'Menu Émulation, Configurer, puis la partie des commandes. Choisis ta manette pour le joueur 1.',
   retroarch: 'Réglages, Entrées, puis Touches du port 1.', duckstation: 'Menu Réglages, puis Manettes.', dolphin: 'En haut de la fenêtre, clique sur « Manettes ».', cemu: 'Menu Options, puis Input settings.', xemu: 'Menu Settings, puis Input.',
 };
 const ETATS_MANETTES = { toutes: ['Prêt', 'Accepte les manettes PS4, PS5 et Xbox.'], regle: ['Réglé', "Une manette est réglée dans l'émulateur."], aregler: ['À régler', 'Borne peut le régler pour toi.'], main: ['À régler', "Aucune manette n'est réglée. À faire dans l'émulateur."], absent: ['Jamais ouvert', 'Ouvre-le une première fois.'] };
 async function configurerManettes() {
   const contenu = l => {
     const g = manettePrincipale(), nom = g && (NOMS_MANETTES[typeManette(g.id)] || 'manette'), afaire = l.filter(m => m.etat === 'aregler');
-    return `<h1>Manettes et émulateurs</h1><p>${g ? `Borne voit ta ${nom}.` : 'Aucune manette détectée. Allume-la, puis appuie sur un bouton.'}</p>
+    return `<h1>Manettes et émulateurs</h1><p>${g ? `Borne voit ta ${nom}.` : 'Appuie sur un bouton de ta manette pour que Borne la voie.'}</p>
     ${afaire.length ? `<button class="btn fort" data-tout data-cle="tout" data-depart>${ICONES.manette}Tout régler automatiquement</button>` : ''}
     ${l.map(m => ligne('', m.nom, m.ouvert ? "Ouvert en ce moment. Ferme-le quand tu as fini." : `${m.consoles.slice(0, 3).join(', ')}${m.consoles.length > 3 ? '...' : ''}. ${ETATS_MANETTES[m.etat][1]}`, `<em class="${['toutes', 'regle'].includes(m.etat) ? 'ok' : ''}">${m.ouvert ? 'Ouvert' : ETATS_MANETTES[m.etat][0]}</em>`, `data-m="${m.id}" data-cle="m:${m.id}"`)).join('') || '<p>Aucun émulateur installé pour le moment.</p>'}
     <button class="btn" data-non data-cle="non">Fermer</button>`;
@@ -1107,7 +1107,7 @@ async function configurerManettes() {
     menu(m.nom, m.id === 'rpcs3' ? 'Borne adapte RPCS3 à la manette PS4, PS5 ou Xbox que tu tiens, à chaque lancement.' : ETATS_MANETTES[m.etat][1], [
       ...(['pcsx2', 'azahar'].includes(m.id) && m.etat !== 'absent' ? [[m.etat === 'aregler' ? 'Régler automatiquement' : 'Refaire le réglage automatique', () => regler([m.id]), 'Touches habituelles, pour toutes les manettes']] : []),
       ...(m.modifie ? [['Remettre mes anciens réglages', () => regler([m.id], 'remettre'), 'Ceux d\'avant Borne']] : []),
-      [`Ouvrir ${m.nom}`, () => message(`Ouvrir ${m.nom} ?`, `${OU_REGLER[m.id] || 'Cherche ses réglages de manette.'} Il faut la souris ou le clavier. Ferme ensuite ${m.nom} pour revenir dans Borne.`, [['Ouvrir', async () => {
+      [`Ouvrir ${m.nom}`, () => message(`Ouvrir ${m.nom} ?`, `${OU_REGLER[m.id] || 'Cherche ses réglages de manette.'} Il faut la souris ou le clavier. S'il propose une mise à jour, refuse-la : elle peut rendre illisibles tes parties en veille. Ferme ensuite ${m.nom} pour revenir dans Borne.`, [['Ouvrir', async () => {
         const r = await borne.ouvrirEmulateur(m.id).catch(x => ({ erreur: x.message }));
         if (siDemo(r)) return;
         if (r.erreur) avis(`${m.nom} ne s'est pas ouvert`, r.erreur, ICONES.alerte);
