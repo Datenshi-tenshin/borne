@@ -1,8 +1,9 @@
 {
- "version": "0.22.2",
- "sha256": "df836fe6f526e0371f5f3bb0f6aca55d14b382618bce43c010ec7e9cd7c7ad25",
+ "version": "0.23.0",
+ "sha256": "ac811610234bde3c62722bd15f41f56421138afb6a0cedc4d6d595b697ba374b",
  "electron": "45.8.2",
  "notes": [
-  "PS3 : la manette répond même si RPCS3 l'avait enregistrée comme un accessoire"
+  "Réglages, Écran et affichage : choix « Performances », avec un mode Petit PC pour les jeux PS3",
+  "Jeux PS3 : deux résolutions plus légères, 540p et 360p"
  ]
 }
