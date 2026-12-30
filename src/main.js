@@ -669,6 +669,7 @@ function poignees() {
     const s = B.SYSTEMES.find(x => x.id === systeme);
     return shell.openPath(s ? path.join(JEUX, s.id) : JEUX);
   });
+  sur('ouvrirMoteurs', () => { fs.mkdirSync(MOTEURS, { recursive: true }); return shell.openPath(MOTEURS); });
   sur('montrer', id => { if (jeux.some(j => j.id === id)) shell.showItemInFolder(id); });
   // Les jeux restent où ils sont : on retient seulement leur emplacement.
   sur('ajouterJeux', async (systeme, mode, chemin) => {

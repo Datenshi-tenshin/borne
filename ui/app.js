@@ -246,7 +246,8 @@ const RUBRIQUES = {
     + groupe('Ouverture', segments('ouverture', "À l'ouverture de Borne", 'Quand il y a plusieurs profils', [['qui', 'Demander qui joue'], ['moi', 'Dernier profil']], D.ouverture || 'qui'))],
   jeux: ['Bibliothèque', ICONES.jeux, () => groupe('Tes jeux', option('ajouter', 'Ajouter des jeux', 'ISO ou dossier, laissés à leur place') + option('analyser', 'Analyser à nouveau', 'Retrouver les jeux ajoutés ou retirés', `${etat.jeux.length} jeu${etat.jeux.length > 1 ? 'x' : ''}`) + option('jaquettes', 'Chercher les images et les fonds', 'Collection libretro-thumbnails et boutique Steam'))
     + groupe('Emplacements', option('ouvrirJeux', 'Dossier des jeux', etat.dossierJeux, 'Ouvrir') + etat.sources.map(x => ligne('retirer', x.chemin, '', '<em>Retirer</em>', `data-id="${esc(x.chemin)}" data-cle="s:${esc(x.chemin)}"`)).join(''))],
-  emulateurs: ['Émulateurs', ICONES.puce, () => groupe('Prêts à jouer', etat.systemes.filter(x => x.pret).map(ligneMoteur).join('')) + groupe('Autres consoles', etat.systemes.filter(x => !x.pret).map(ligneMoteur).join(''))],
+  emulateurs: ['Émulateurs', ICONES.puce, () => groupe('Prêts à jouer', etat.systemes.filter(x => x.pret).map(ligneMoteur).join('')) + `<section class="groupe"><h3>Comment installer</h3><div class="cases">${Object.entries(GUIDES).map(([id, [nom, consoles]]) => `<button data-a="guide" data-id="${id}" data-cle="g:${id}"><b>${nom}</b><small>${consoles}</small><em class="${estInstalle(id) ? 'ok' : ''}">${estInstalle(id) ? 'Installé' : "Voir les étapes"}</em></button>`).join('')}</div></section>`
+    + groupe('Autres consoles', etat.systemes.filter(x => !x.pret).map(ligneMoteur).join(''))],
   ecran: ['Écran et affichage', ICONES.ecran, () => groupe('Apparence', segments('theme', 'Couleur du thème', THEMES[profil()?.theme]?.[0] || 'Automatique', [['', 'Automatique', '<i class="rond auto"></i>'], ...Object.entries(THEMES).map(([k, [n, t]]) => [k, n, `<i class="rond" style="background:${k === 'noir' ? '#14161b' : `hsl(${t} 80% 62%)`}"></i>`])], profil()?.theme || '') + option('fond', "Fond d'écran", 'En dehors des jeux : animé, image ou vidéo', nomFond()) + interrupteur('animations', 'Animations', 'Mouvements des menus et du fond', anime()))
     + groupe('Image des jeux', interrupteur('conseils', "Réglages d'image conseillés", 'Jeux PS2 et PS3 plus nets. Demande une bonne carte graphique', !!profil()?.conseils))
     + groupe('Fenêtre', interrupteur('pleinEcran', 'Plein écran', 'Touche F11 au clavier', etat.pleinEcran))],
@@ -1256,6 +1257,30 @@ borne.sur('fin', async r => {
   else if (r.note) message('Partie en veille', r.note);
   else if (r.veille) avis('Partie mise en veille', jeu(id)?.titre, jeu(id));
 });
+const estInstalle = id => etat.systemes.some(s => s.prets.some(p => p.id === id));
+// Les étapes pour installer un émulateur, une phrase chacune.
+function guide(id) {
+  const [nom, consoles, ...plus] = GUIDES[id], absent = etat.systemes.some(s => s.conseil?.id === id && s.conseil.absent);
+  if (absent) return message(nom, `${nom} n'existe pas sur Mac : ${consoles} n'y est pas jouable.`);
+  const etapes = [
+    borne.mac ? `Ouvre le site officiel de ${nom} et télécharge la version Mac (macOS).` : `Ouvre le site officiel de ${nom} et télécharge la version Windows (x64).`,
+    borne.mac ? "Ouvre le fichier téléchargé et glisse l'application dans le dossier Applications." : "Fichier .zip ou .7z : clic droit, Extraire, et mets le dossier obtenu dans « Emulateurs ». Fichier .exe d'installation : ouvre-le et laisse-toi guider.",
+    ...plus, 'Reviens ici et choisis « Vérifier ». Borne le trouve toute seule.'];
+  const e = ouvrir(`<div class="panneau boite guide"><h1>Installer ${nom}</h1><p>${consoles}${estInstalle(id) ? ` : déjà installé sur ce ${PC}` : ''}</p><ol>${etapes.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ol>
+  <div class="boutons"><button class="btn fort" data-g="site" data-depart>${ICONES.web}Ouvrir le site</button>${borne.mac ? '' : `<button class="btn" data-g="dossier">${ICONES.dossier}Dossier Emulateurs</button>`}<button class="btn" data-g="voir">${ICONES.recharger}Vérifier</button><button class="btn" data-g="non">Fermer</button></div></div>`);
+  e.addEventListener('click', async ev => {
+    const a = ev.target.closest('[data-g]')?.dataset.g;
+    if (a === 'non') fermer();
+    if (a === 'site') siDemo(await borne.ouvrirSite(id));
+    if (a === 'dossier') siDemo(await borne.ouvrirMoteurs());
+    if (a === 'voir') {
+      const r = await borne.analyser().catch(() => null);
+      if (!r || siDemo(r)) return;
+      majEtat(r);
+      if (estInstalle(id)) { if (pile.at(-1) === e) fermer(); avis(`${nom} est installé`, consoles, ICONES.manette); } else avis(`${nom} n'est pas encore trouvé`, id === 'retroarch' ? 'Il faut aussi au moins un cœur.' : 'Regarde les étapes 1 et 2.', ICONES.alerte);
+    }
+  });
+}
 function moteur(id) {
   const s = sys(id), c = s.conseil;
   if (!c) return message(s.nom, s.note || '');
@@ -1263,6 +1288,7 @@ function moteur(id) {
   const v = s.pret && versionsMoteurs[s.pret.id];
   const texte = [etat.perdus?.includes((s.pret || c).id) ? `L'emplacement enregistré pour ${s.pret?.id === 'retroarch' ? 'RetroArch' : (s.pret || c).nom} n'existe plus.` : '', s.pret ? `Utilise ${s.pret.nom}${v ? `, version ${v.version}` : ''}.${v?.nouvelle ? ` La version ${v.nouvelle} est disponible sur le site officiel. Tes sauvegardes ne changent pas, mais une partie en veille peut devenir illisible.` : ''}` : coeur ? `RetroArch est installé, mais il lui manque le cœur « ${c.coeur} ». Dans RetroArch : Menu principal, Mise à jour en ligne, Téléchargeur de cœurs.` : c.absent ? `${c.nom} n'existe pas sur Mac : cette console n'y est pas jouable.` : `Il manque ${c.nom}. S'il est déjà sur ce ${PC}, indique où il se trouve.`, s.note].filter(Boolean).join(' ');
   menu(s.nom, texte, [
+    ...(GUIDES[c.id] ? [[`Comment installer ${c.nom}`, () => guide(c.id), 'Les étapes, une par une']] : []),
     [`Indiquer où se trouve ${c.nom}`, async () => { const ch = await viaManette(`Où se trouve ${c.nom} ?`, 'programme'); if (ch !== null) { const r = await borne.choisirMoteur(c.id, ch); majEtat(r, 'Émulateur enregistré'); if (r?.sansCoeur) message("Ce RetroArch n'a aucun cœur", "Il ne peut lancer aucun jeu tout seul. Borne se sert d'un autre RetroArch du PC s'il a les cœurs. Sinon, télécharge-les dans RetroArch : Menu principal, Mise à jour en ligne, Téléchargeur de cœurs."); } }],
     [`Ouvrir le site de ${c.nom}`, async () => siDemo(await borne.ouvrirSite(c.id))],
     ['Vérifier à nouveau', async () => majEtat(await borne.analyser(), 'Vérification terminée')],
@@ -1294,7 +1320,7 @@ const ACTIONS = {
   analyser: async () => majEtat(await borne.analyser(), 'Bibliothèque à jour'),
   retirer: async b => majEtat(await borne.retirerSource(b.dataset.id), 'Emplacement retiré, les fichiers sont intacts'),
   pleinEcran: async () => { etat.pleinEcran = !etat.pleinEcran; await borne.pleinEcran(etat.pleinEcran); dessiner(true); },
-  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), manettes: () => configurerManettes(), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
+  luminosite: b => luminosite(b.dataset.v), testerManette: () => testerManette(), bluetooth: () => connecterManette(), manettes: () => configurerManettes(), guide: b => guide(b.dataset.id), son: () => son(), gererProfil: () => pageProfil(), activite: () => activite(),
   demarrage: async () => { etat.demarrage = await borne.demarrage(!etat.demarrage); dessiner(true); },
   permission: async () => { etat.capturesPermises = await borne.autoriserCaptures(true).catch(() => false); if (!etat.capturesPermises) message('Autoriser les captures', "Dans la fenêtre qui s'est ouverte, active Borne, puis quitte et rouvre Borne."); dessiner(true); },
   rubrique: b => { montrerRubrique(b); vue.querySelector('.choix button')?.focus(); },
@@ -1360,9 +1386,10 @@ function viser(dx, dy) {
   if (racine === document && ecran === 'reglages') {
     const colonne = actif.closest('.rubriques,.choix');
     // Boutons côte à côte : gauche et droite passent d'abord de l'un à l'autre.
-    const voisins = dx && colonne?.matches('.choix') && actif.closest('.rang,.boutons,.rangee-profils');
+    const voisins = dx && colonne?.matches('.choix') && actif.closest('.rang,.boutons,.rangee-profils,.cases');
     const suite = voisins ? [...voisins.querySelectorAll('button')] : [], voisin = suite[suite.indexOf(actif) + dx];
-    if (voisin) return voisin.focus();
+    if (voisin && Math.abs(voisin.getBoundingClientRect().top - actif.getBoundingClientRect().top) < actif.offsetHeight / 2) return voisin.focus();
+    if (voisin && dx > 0) return;
     if (dy > 0 && !colonne || dx < 0 && colonne?.matches('.choix')) return vue.querySelector('.rubriques [aria-current]')?.focus();
     if (dx > 0 && colonne?.matches('.rubriques')) return vue.querySelector('.choix button')?.focus();
     if (colonne) cibles = cibles.filter(e => colonne.contains(e) || dy < 0 && e.closest('header'));

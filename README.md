@@ -57,6 +57,9 @@ Manettes des émulateurs : Réglages, Manette, « Configurer les manettes des é
 
 Batterie : en haut de l'écran et dans le menu pause (manettes PlayStation, et Xbox sans fil). En Bluetooth, elle s'affiche quand la manette l'envoie. Réglages, Manette, « Tester la manette » : boutons, sticks et dérive au repos.
 
+## Installer un émulateur
+Réglages, Émulateurs, « Comment installer » : une case par émulateur, avec les étapes, son site officiel et le dossier où le mettre (`ui/guides.js`).
+
 ## Émulateurs à jour
 Une fois par jour, Borne regarde sur GitHub si PPSSPP, PCSX2, RPCS3, Azahar ou Vita3K a une nouvelle version, et le dit dans Réglages, Émulateurs. Elle n'installe rien. Ceux qui publient plusieurs fois par jour ne sont signalés qu'après un vrai retard.
 
