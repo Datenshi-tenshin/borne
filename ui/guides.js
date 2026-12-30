@@ -4,7 +4,7 @@ const GUIDES = {
   rpcs3: ['RPCS3', 'PlayStation 3', "Télécharge le logiciel système PS3 sur playstation.com. Dans RPCS3, choisis File, puis Install Firmware.", "S'il ne s'ouvre pas, installe « Visual C++ Redistributable », sur le site de Microsoft."],
   duckstation: ['DuckStation', 'PlayStation', 'Ouvre-le une fois. Il demande le BIOS, à copier depuis ta propre PlayStation.'],
   ppsspp: ['PPSSPP', 'PSP', "Rien d'autre à ajouter : il marche tout de suite."],
-  vita3k: ['Vita3K', 'PS Vita', "Télécharge le logiciel système PS Vita sur playstation.com. Dans Vita3K, menu Fichier, installe ce firmware, puis le paquet de polices.", "Les jeux s'installent aussi dans Vita3K, avec leur licence."],
+  vita3k: ['Vita3K', 'PS Vita', "Télécharge le logiciel système PS Vita sur playstation.com. Dans Vita3K, menu Fichier, « Installer un Firmware », puis fais pareil avec le pack de polices.", "Les jeux s'installent aussi dans Vita3K, avec leur licence."],
   azahar: ['Azahar', 'Nintendo 3DS', "Rien d'autre à ajouter. Les jeux doivent venir de ta propre console, déjà déchiffrés."],
   eden: ['Eden', 'Nintendo Switch', 'Ouvre-le, puis menu Outils : installe les clés, puis le firmware, tirés de ta propre console.'],
   dolphin: ['Dolphin', 'GameCube et Wii', "Rien d'autre à ajouter : il marche tout de suite."],

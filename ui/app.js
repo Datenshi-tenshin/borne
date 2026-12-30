@@ -1393,6 +1393,10 @@ function viser(dx, dy) {
     if (dy > 0 && !colonne || dx < 0 && colonne?.matches('.choix')) return vue.querySelector('.rubriques [aria-current]')?.focus();
     if (dx > 0 && colonne?.matches('.rubriques')) return vue.querySelector('.choix button')?.focus();
     if (colonne) cibles = cibles.filter(e => colonne.contains(e) || dy < 0 && e.closest('header'));
+    // Dernière rangée de cases incomplète : on y descend quand même, sans sauter au groupe suivant.
+    const cases = dy && actif.closest('.cases'), haut = e => Math.round(e.getBoundingClientRect().top);
+    const suivantes = cases ? [...cases.children].filter(e => (haut(e) - haut(actif)) * dy > actif.offsetHeight / 2) : [];
+    if (suivantes.length) cibles = suivantes;
   }
   const a = actif.getBoundingClientRect();
   let mieux, score = Infinity;
